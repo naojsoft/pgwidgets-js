@@ -3,6 +3,54 @@
 import {ContainerWidget} from "./Widget.js";
 
 /**
+ * MIME type under which a tab drag carries its (JSON) description.
+ * Only drags within the same page are acted on; the description leaves
+ * room for drags between pages in the future.
+ */
+const TAB_MIME_TYPE = 'application/x-pgwidgets-tab';
+
+// the tab being dragged, if any: {src, tab_id, child}.  The browser
+// hides the dragged data until the drop, so the drop targets look here
+// to decide whether they would accept it.
+let _tabDrag = null;
+
+// the drop handlers for the "desktop" (the page background), which
+// take tabs that are detached from their TabWidget
+let _desktopInstalled = false;
+
+function _isDesktop(target) {
+    return (target === document.body || target === document.documentElement);
+}
+
+function _canDetach(drag) {
+    const src = drag.src;
+    const cbs = src.cb['page-detach'];
+    return src.detachable && cbs !== undefined && cbs.length > 0;
+}
+
+function _installDesktop() {
+    if (_desktopInstalled) return;
+    _desktopInstalled = true;
+    document.addEventListener('dragover', (event) => {
+        if (_tabDrag !== null && _isDesktop(event.target)
+                && _canDetach(_tabDrag)) {
+            event.preventDefault();
+            event.dataTransfer.dropEffect = 'move';
+        }
+    });
+    document.addEventListener('drop', (event) => {
+        if (_tabDrag !== null && _isDesktop(event.target)
+                && _canDetach(_tabDrag)) {
+            event.preventDefault();
+            const drag = _tabDrag;
+            _tabDrag = null;
+            drag.src.make_callback('page-detach', drag.child,
+                                   event.pageX, event.pageY);
+        }
+    });
+}
+
+/**
  * A tabbed container widget similar to Qt's QTabWidget.
  * Displays child widgets as selectable tabs with support for closable tabs,
  * drag-to-reorder, and configurable tab positions (top, bottom, left, right).
@@ -11,6 +59,22 @@ import {ContainerWidget} from "./Widget.js";
  * Callbacks:
  * - 'page-switch': fired when the active tab changes.
  * - 'page-close': fired when a tab close button is clicked.
+ * - 'page-move' (src, child, index): fired on the destination after a
+ *   tab has been dragged here from TabWidget `src` and inserted at
+ *   `index`.
+ * - 'page-reorder' (child, index): fired after a tab has been dragged
+ *   to position `index` within this widget.
+ * - 'page-detach' (child, x, y): fired when a tab is dropped on the page
+ *   background at page position x, y.  The tab is NOT removed: it is up
+ *   to the handler to give it a new home (e.g. a TabWidget in a new
+ *   TopLevel).  A tab can be dropped there only if someone handles this.
+ *
+ * Dragging tabs:
+ * - `reorderable`: a tab can be dragged to another position in the tab bar
+ * - `movable`: a tab can be dragged to another movable TabWidget having
+ *   the same `group`; it can be dropped on that widget's tab bar or page
+ * - `detachable`: a tab can be dropped on the page background
+ * A drop anywhere else cancels the drag.
  */
 class TabWidget extends ContainerWidget {
 
@@ -19,6 +83,9 @@ class TabWidget extends ContainerWidget {
      * @param {Object} [options] - Configuration options.
      * @param {boolean} [options.closable=false] - Whether tabs have close buttons.
      * @param {boolean} [options.reorderable=false] - Whether tabs can be reordered by dragging.
+     * @param {boolean} [options.movable=false] - Whether tabs can be dragged to another TabWidget of the same group.
+     * @param {boolean} [options.detachable=false] - Whether tabs can be dropped on the page background.
+     * @param {number} [options.group=0] - Tabs move only between TabWidgets of the same group.
      * @param {string} [options.tab_position='top'] - Position of tabs: 'top', 'bottom', 'left', 'right', or 'none'.
      * @param {HTMLElement} [options.element=null] - Optional pre-existing DOM element to use.
      */
@@ -36,6 +103,9 @@ class TabWidget extends ContainerWidget {
         this.closable = false;
         this.closable = this.get_option(options, 'closable', false);
         this.reorderable = this.get_option(options, 'reorderable', false);
+        this.movable = this.get_option(options, 'movable', false);
+        this.detachable = this.get_option(options, 'detachable', false);
+        this.group = this.get_option(options, 'group', 0);
         this.tabPos = this.get_option(options, 'tab_position', 'top');
 
         this.tabContentContainer = document.createElement('div');
@@ -48,8 +118,17 @@ class TabWidget extends ContainerWidget {
 
         this.set_tab_position(this.tabPos);
 
-        for (let name of ['page-switch', 'page-close']) {
+        for (let name of ['page-switch', 'page-close', 'page-move',
+                          'page-reorder', 'page-detach']) {
             this.enable_callback(name);
+        }
+
+        // tabs dragged from another TabWidget can be dropped anywhere
+        // on this one
+        this.element.addEventListener('dragover', this._handleDragOver);
+        this.element.addEventListener('drop', this._handleDrop);
+        if (this.detachable) {
+            _installDesktop();
         }
     }
 
@@ -81,8 +160,10 @@ class TabWidget extends ContainerWidget {
         return null;
     }
     
-    _addTab(title, child) {
-        const index = this.tabs.length;
+    _addTab(title, child, index = -1) {
+        if (index < 0 || index > this.tabs.length) {
+            index = this.tabs.length;
+        }
         const tab_id = `tab_${this.tab_id_counter++}`;
         let tabButton = null;
         let content = child.get_element();
@@ -106,26 +187,31 @@ class TabWidget extends ContainerWidget {
                 tabButton.appendChild(closeButton);
             }
 
-            if (this.reorderable) {
+            if (this.reorderable || this.movable || this.detachable) {
                 tabButton.setAttribute('draggable', true);
                 tabButton.classList.add('draggable');
-                tabButton.addEventListener('dragstart', (event) => this.handleDragStart(event, tab_id));
-                tabButton.addEventListener('dragover', (event) => event.preventDefault());
-                tabButton.addEventListener('drop', this.handleDrop);
+                tabButton.addEventListener('dragstart', (event) => this._handleDragStart(event, tab_id));
+                tabButton.addEventListener('dragend', this._handleDragEnd);
             }
 
             tabButton.addEventListener('click', () => this._showTab(tab_id));
-        
-            this.tabHeader.appendChild(tabButton);
+
+            if (index < this.tabs.length) {
+                const before = this.tab_info.get(this.tabs[index]).tabButton;
+                this.tabHeader.insertBefore(tabButton, before);
+            } else {
+                this.tabHeader.appendChild(tabButton);
+            }
         }
 
         let tab_rec = { title, content, tabButton, child };
         this.tab_info.set(tab_id, tab_rec);
-        this.tabs.push(tab_id);
+        this.tabs.splice(index, 0, tab_id);
 
-        if (index === 0) {
+        if (this.tabs.length === 1) {
             this._showTab(tab_id);
         }
+        return tab_id;
     }
 
     _showTab(tab_id) {
@@ -153,7 +239,8 @@ class TabWidget extends ContainerWidget {
     _closeTab(tab_id) {
         const tab_rec = this.tab_info.get(tab_id);
         if (tab_rec) {
-            if (tab_id === this.current_tab_id) {
+            const was_current = (tab_id === this.current_tab_id);
+            if (was_current) {
                 this.current_tab_id = -1;
             }
 
@@ -163,11 +250,15 @@ class TabWidget extends ContainerWidget {
             if (tab_rec.tabButton !== null) {
                 this.tabHeader.removeChild(tab_rec.tabButton);
             }
-            this.tabContentContainer.removeChild(tab_rec.content);
+            // only the current tab's content is in the container
+            if (tab_rec.content.parentNode === this.tabContentContainer) {
+                this.tabContentContainer.removeChild(tab_rec.content);
+            }
             this.tab_info.delete(tab_id);
 
-            // if there are any tabs left to show, show one
-            if (this.tabs.length > 0) {
+            // if the current tab was closed and there are any tabs left
+            // to show, show one
+            if (was_current && this.tabs.length > 0) {
                 const new_index = Math.min(index, this.tabs.length - 1);
                 let new_tab_id = this.tabs[new_index];
                 this._showTab(new_tab_id);
@@ -175,30 +266,146 @@ class TabWidget extends ContainerWidget {
         }
     }
 
-    handleDragStart(event, tab_id) {
-        event.dataTransfer.setData('text/plain', tab_id);
+    // --- dragging tabs ---
+
+    _handleDragStart(event, tab_id) {
+        const tab_rec = this.tab_info.get(tab_id);
+        if (!tab_rec) return;
+        _tabDrag = { src: this, tab_id: tab_id, child: tab_rec.child };
+        event.dataTransfer.effectAllowed = 'move';
+        event.dataTransfer.setData(TAB_MIME_TYPE, JSON.stringify(
+            { group: this.group, title: tab_rec.title,
+              index: this.tabs.indexOf(tab_id) }));
         event.target.classList.add('dragging');
+        if (this.detachable) {
+            _installDesktop();
+        }
     }
 
-    handleDrop = (event) => {
-        event.preventDefault();
-        const tab_id = event.dataTransfer.getData('text/plain');
-        const draggedIndex = this.tabs.indexOf(tab_id);
-        const targetIndex = this.tabs.findIndex(tab_id => this.tab_info.get(tab_id).tabButton === event.target.closest('button'));
-
-        console.log("dragged index == "+draggedIndex+", target_index="+targetIndex)
-        if (draggedIndex !== -1 && targetIndex !== -1) {
-            const tabBtnBefore = this.tab_info.get(this.tabs[targetIndex]).tabButton;
-            const [removed] = this.tabs.splice(draggedIndex, 1);
-            this.tabs.splice(targetIndex, 0, removed);
-
-            const moved_tab_rec = this.tab_info.get(tab_id);
-            this.tabHeader.removeChild(moved_tab_rec.tabButton);
-            this.tabHeader.insertBefore(moved_tab_rec.tabButton, tabBtnBefore.nextSibling)
-            this.set_index(targetIndex);
-        }
-
+    _handleDragEnd = (event) => {
         event.target.classList.remove('dragging');
+        _tabDrag = null;
+    }
+
+    /**
+     * True if this widget would take the tab being dragged, if it were
+     * dropped on `target` (a DOM element in this widget).
+     */
+    _acceptsDrag(drag, target) {
+        if (drag.src === this) {
+            // only a reorder, within the tab bar
+            return (this.reorderable && this.tabHeader !== undefined
+                    && this.tabHeader.contains(target));
+        }
+        if (!(this.movable && drag.src.movable
+              && drag.src.group === this.group)) {
+            return false;
+        }
+        if (drag.src.get_tab_id(drag.child) !== drag.tab_id) {
+            return false;   // no longer there
+        }
+        // a tab can't be dropped into a widget inside of itself
+        return !drag.child.get_element().contains(this.element);
+    }
+
+    /** The index at which a tab dropped at (x, y) would be inserted. */
+    _dropIndex(x, y) {
+        const vertical = (this.tabPos === 'left' || this.tabPos === 'right');
+        for (let i = 0; i < this.tabs.length; i++) {
+            const btn = this.tab_info.get(this.tabs[i]).tabButton;
+            if (btn === null) continue;
+            const r = btn.getBoundingClientRect();
+            if (vertical ? (y < r.top + r.height / 2)
+                         : (x < r.left + r.width / 2)) {
+                return i;
+            }
+        }
+        return this.tabs.length;
+    }
+
+    _handleDragOver = (event) => {
+        if (_tabDrag === null || !this._acceptsDrag(_tabDrag, event.target)) {
+            // let an enclosing widget, or the desktop, consider it
+            return;
+        }
+        event.preventDefault();
+        event.stopPropagation();
+        event.dataTransfer.dropEffect = 'move';
+    }
+
+    _handleDrop = (event) => {
+        if (_tabDrag === null || !this._acceptsDrag(_tabDrag, event.target)) {
+            return;
+        }
+        event.preventDefault();
+        event.stopPropagation();
+        const drag = _tabDrag;
+        _tabDrag = null;
+
+        let index = this.tabs.length;
+        if (this.tabHeader !== undefined
+                && this.tabHeader.contains(event.target)) {
+            index = this._dropIndex(event.clientX, event.clientY);
+        }
+        if (drag.src === this) {
+            const old_index = this.tabs.indexOf(drag.tab_id);
+            if (index > old_index) {
+                index -= 1;  // allow for the tab leaving its old place
+            }
+            if (index !== old_index) {
+                this.move_tab(drag.child, index);
+                this.make_callback('page-reorder', drag.child, index);
+            }
+        } else {
+            this.move_tab_from(drag.src, drag.child, index);
+            this.make_callback('page-move', drag.src, drag.child,
+                               this.index_of(drag.child));
+        }
+    }
+
+    /**
+     * Moves the tab holding `child` to position `index` in this widget
+     * and makes it the current tab.  Fires no callbacks.
+     * @param {Widget} child - The child widget whose tab to move.
+     * @param {number} index - Its new 0-based position.
+     */
+    move_tab(child, index) {
+        const tab_id = this.get_tab_id(child);
+        if (tab_id === null) return;
+        const old_index = this.tabs.indexOf(tab_id);
+        index = Math.max(0, Math.min(index, this.tabs.length - 1));
+        this.tabs.splice(old_index, 1);
+        this.tabs.splice(index, 0, tab_id);
+        const btn = this.tab_info.get(tab_id).tabButton;
+        if (btn !== null) {
+            const next = (index + 1 < this.tabs.length)
+                ? this.tab_info.get(this.tabs[index + 1]).tabButton : null;
+            this.tabHeader.insertBefore(btn, next);
+        }
+        // keep the children in tab order
+        const idx = this.children.indexOf(child);
+        if (idx > -1) {
+            this.children.splice(idx, 1);
+            this.children.splice(index, 0, child);
+        }
+        this._showTab(tab_id);
+    }
+
+    /**
+     * Moves the tab holding `child` from TabWidget `src` to position
+     * `index` in this widget (appended if -1) and makes it the current
+     * tab.  Fires no 'page-move' callback.
+     * @param {TabWidget} src - The TabWidget the tab is in.
+     * @param {Widget} child - The child widget whose tab to move.
+     * @param {number} [index=-1] - Its position in this widget.
+     */
+    move_tab_from(src, child, index = -1) {
+        const tab_id = src.get_tab_id(child);
+        if (tab_id === null) return;
+        const title = src.tab_info.get(tab_id).title;
+        src.remove(child);
+        this.insert_widget(index, child, { title: title });
+        this.show_widget(child);
     }
 
     /**
@@ -219,8 +426,23 @@ class TabWidget extends ContainerWidget {
      * @param {string} [options.title=''] - The title shown on the tab header.
      */
     add_widget(child, options = { title: "" }) {
-        let tab = this._addTab(options.title, child);
-        this.children.push(child);
+        this.insert_widget(-1, child, options);
+    }
+
+    /**
+     * Inserts a child widget as a new tab at the given position.
+     * @param {number} index - The 0-based position; -1 appends.
+     * @param {Widget} child - The widget to add.
+     * @param {Object} [options] - Tab options.
+     * @param {string} [options.title=''] - The title shown on the tab header.
+     */
+    insert_widget(index, child, options = { title: "" }) {
+        if (index < 0 || index > this.tabs.length) {
+            index = this.tabs.length;
+        }
+        const title = (options && options.title) ? options.title : "";
+        this._addTab(title, child, index);
+        this.children.splice(index, 0, child);
         this.make_callback('child-added', child);
     }
     

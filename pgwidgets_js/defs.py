@@ -246,9 +246,13 @@ WIDGETS = {
     "TabWidget": {
         "base": "container",
         "args": [],
-        "options": ["closable", "reorderable", "tab_position"],
+        "options": ["closable", "reorderable", "movable", "detachable",
+                    "group", "tab_position"],
         "methods": {
             "add_widget": ["child", "options"],
+            "insert_widget": ["index", "child", "options"],
+            "move_tab": ["child", "index"],
+            "move_tab_from": ["src", "child", "index"],
             "show_widget": ["child"],
             "close_widget": ["child"],
             "set_index": ["index"],
@@ -260,7 +264,8 @@ WIDGETS = {
             "highlight_tab": ["child", "bgcolor"],
             "set_tab_position": ["tabpos"],
         },
-        "callbacks": [*CONTAINER_CALLBACKS, "page-switch", "page-close"],
+        "callbacks": [*CONTAINER_CALLBACKS, "page-switch", "page-close",
+                      "page-move", "page-reorder", "page-detach"],
     },
 
     "StackWidget": {

@@ -375,12 +375,18 @@ TabWidget
 
 Tabbed container with switchable pages.
 
-**Constructor:** ``new Widgets.TabWidget({closable, reorderable, tab_position})``
+**Constructor:** ``new Widgets.TabWidget({closable, reorderable, movable, detachable, group, tab_position})``
 
 **Options:**
 
 - ``closable`` -- show close buttons on tabs
-- ``reorderable`` -- allow tab drag reordering
+- ``reorderable`` -- a tab can be dragged to another position in the tab bar
+- ``movable`` -- a tab can be dragged to another movable TabWidget of the
+  same ``group`` (see :ref:`tab-dragging`)
+- ``detachable`` -- a tab can be dropped on the page background (see
+  :ref:`tab-dragging`)
+- ``group`` -- tabs move only between TabWidgets with the same group
+  (default ``0``)
 - ``tab_position`` -- tab bar position (``"top"``, ``"bottom"``, ``"left"``, ``"right"``)
 
 **Methods:**
@@ -393,6 +399,13 @@ Tabbed container with switchable pages.
      - Description
    * - ``add_widget(child, options)``
      - Add a tab. *options* can include ``{title: "..."}``
+   * - ``insert_widget(index, child, options)``
+     - Insert a tab at position *index* (``-1`` appends).
+   * - ``move_tab(child, index)``
+     - Move the tab of *child* to position *index* and show it.
+   * - ``move_tab_from(src, child, index)``
+     - Move the tab of *child* from TabWidget *src* to position *index*
+       here (``-1`` appends) and show it.
    * - ``show_widget(child)``
      - Switch to the tab containing *child*.
    * - ``close_widget(child)``
@@ -417,6 +430,17 @@ Tabbed container with switchable pages.
 - ``child-added``, ``child-removed`` -- container child events.
 - ``page-switch`` -- fired when the active tab changes. Handler receives ``(widget, child, index)``.
 - ``page-close`` -- fired when a tab close button is clicked.
+- ``page-move`` -- fired on the destination after the user dragged a tab
+  here from another TabWidget. Handler receives ``(widget, src, child, index)``.
+- ``page-reorder`` -- fired after the user dragged a tab to a new
+  position in the same TabWidget. Handler receives ``(widget, child, index)``.
+- ``page-detach`` -- fired when the user drops a tab on the page
+  background. Handler receives ``(widget, child, x, y)``, the page
+  position of the drop. The tab is *not* removed: the handler decides
+  what to do with it.
+
+The ``move_tab*`` methods and ``insert_widget`` fire no ``page-*``
+callbacks; those report what the user did.
 
 .. code-block:: javascript
 
@@ -424,6 +448,51 @@ Tabbed container with switchable pages.
    tabs.add_widget(page1, {title: "First"});
    tabs.add_widget(page2, {title: "Second"});
    tabs.add_callback('page-switch', (w) => console.log("switched"));
+
+.. _tab-dragging:
+
+Dragging tabs
+~~~~~~~~~~~~~
+
+Three independent options say what the user can do by dragging a tab:
+
+- ``reorderable`` -- drop it elsewhere on its own tab bar to change its
+  position (``page-reorder``).
+- ``movable`` -- drop it on another TabWidget with ``movable`` set and the
+  same ``group``: on its tab bar, to put it at that position, or on its
+  page, to add it at the end (``page-move``).  Both TabWidgets must be
+  movable.  A tab can't be dropped into a TabWidget inside of itself.
+- ``detachable`` -- drop it on the page background, outside of any
+  window (``page-detach``).  This is the browser's counterpart of
+  dragging a tab out of an application onto the desktop.  A tab can only
+  be dropped there if something has registered for ``page-detach``.
+
+A drop anywhere else -- on a TabWidget of another group, on some other
+widget, or outside of the browser window -- cancels the drag.  If the
+TabWidget under the pointer won't take the tab, an enclosing TabWidget
+that would is offered it instead.
+
+Moves and reorders are made by the TabWidget itself.  A detached tab
+has to be given a new home by the ``page-detach`` handler, typically a
+TabWidget (configured like the source) in a new ``TopLevel`` placed at
+the drop position:
+
+.. code-block:: javascript
+
+   let left = new Widgets.TabWidget({movable: true, detachable: true, group: 1});
+   let right = new Widgets.TabWidget({movable: true, detachable: true, group: 1});
+   // tabs can now be dragged between left and right
+
+   left.add_callback('page-detach', (w, child, x, y) => {
+       let tabs = new Widgets.TabWidget({movable: true, detachable: true,
+                                         group: 1});
+       let top = new Widgets.TopLevel({title: "Detached", resizable: true});
+       top.set_widget(tabs);
+       w.remove(child);
+       tabs.add_widget(child, {title: "Detached"});
+       top.set_position(x, y);
+       top.show();
+   });
 
 .. _widget-stackwidget:
 

@@ -1,6 +1,20 @@
 What's New
 ==========
 
+Recent changes — since ``v0.4.3``
+---------------------------------
+
+* TabWidget: new ``movable``, ``detachable`` and ``group`` options.
+  Tabs can be dragged between movable TabWidgets of the same group, and
+  dropped on the page background to detach them (``page-detach``); see
+  :ref:`tab-dragging`.
+* TabWidget: new ``insert_widget()``, ``move_tab()`` and
+  ``move_tab_from()`` methods, and ``page-move``/``page-reorder``
+  callbacks reporting tabs the user dragged.  A drag-reorder used to go
+  unreported.
+* TabWidget: closing a tab that isn't the current one no longer switches
+  to another tab, nor fails.
+
 Recent changes — since ``v0.4.2``
 ---------------------------------
 
