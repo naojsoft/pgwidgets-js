@@ -708,7 +708,126 @@ class Widget extends Callback {
                 return;
             }
         }
-        this._cb_redirect('scroll', event);
+        let payload = this._eventToPayload(event);
+        if (payload.source === 'touchpad') {
+            // a touchpad sends a stream of small scrolls: merge them
+            this._coalesce('scroll', payload, Widget._mergeScroll);
+        } else {
+            this._flushCoalesced('scroll');
+            this.make_callback('scroll', payload);
+        }
+    }
+
+    /* COALESCING OF HIGH-RATE EVENTS */
+
+    /**
+     * Minimum interval (ms) between coalesced `scroll` (touchpad) and
+     * `pinch` (move) callbacks.  A touchpad reports scrolls and pinches
+     * at 60 Hz or more, and a callback per report can swamp a remote
+     * (websocket) or in-browser Python handler.  The first event of a
+     * burst is sent at once; those within the interval after it are
+     * merged into one.  Set to 0 to send every event.
+     */
+    static COALESCE_MS = 50;
+
+    /**
+     * Send `payload` as callback `action`, merging it into a pending one
+     * if a callback of this kind was sent less than COALESCE_MS ago.
+     * `merge(pending, payload)` folds `payload` into `pending` and
+     * returns true, or returns false if they can't be merged (the
+     * pending one is then sent first, keeping the order).
+     * @private
+     */
+    _coalesce(action, payload, merge) {
+        if (Widget.COALESCE_MS <= 0) {
+            this.make_callback(action, payload);
+            return;
+        }
+        if (this._coalesceState === undefined) {
+            this._coalesceState = {};
+        }
+        let st = this._coalesceState[action];
+        if (st === undefined) {
+            st = this._coalesceState[action] = {pending: null, timer: null};
+        }
+        if (st.pending !== null && !merge(st.pending, payload)) {
+            this.make_callback(action, st.pending);
+            st.pending = null;
+        }
+        if (st.pending === null) {
+            st.pending = payload;
+        }
+        if (st.timer === null) {
+            // leading edge: send now, then hold off for the interval
+            this._coalesceTick(action);
+        }
+    }
+
+    /** @private */
+    _coalesceTick(action) {
+        let st = this._coalesceState[action];
+        st.timer = null;
+        if (st.pending !== null) {
+            let payload = st.pending;
+            st.pending = null;
+            st.timer = setTimeout(() => this._coalesceTick(action),
+                                  Widget.COALESCE_MS);
+            this.make_callback(action, payload);
+        }
+    }
+
+    /**
+     * Send any pending coalesced `action` callback now (before one that
+     * must follow it).
+     * @private
+     */
+    _flushCoalesced(action) {
+        let st = (this._coalesceState === undefined) ? undefined :
+            this._coalesceState[action];
+        if (st !== undefined && st.pending !== null) {
+            let payload = st.pending;
+            st.pending = null;
+            this.make_callback(action, payload);
+        }
+    }
+
+    /**
+     * Merge touchpad scroll `p` into `q`: deltas add up; position and
+     * time are the latest.  Scrolls with different modifiers or units
+     * are kept apart.
+     * @private
+     */
+    static _mergeScroll(q, p) {
+        if (q.delta_mode !== p.delta_mode ||
+            (q.modifiers || []).join() !== (p.modifiers || []).join()) {
+            return false;
+        }
+        for (let key of ['delta_x', 'delta_y', 'delta_z']) {
+            q[key] += p[key];
+        }
+        for (let key of ['wheel_delta_x', 'wheel_delta_y']) {
+            q[key] = (q[key] === null || p[key] === null) ? null :
+                q[key] + p[key];
+        }
+        for (let key of ['x', 'y', 'viewport_x', 'viewport_y',
+                         'time_stamp', 'button_mask']) {
+            q[key] = p[key];
+        }
+        return true;
+    }
+
+    /**
+     * Merge pinch move `p` into `q`: scale steps multiply; rotation (from
+     * the start of the gesture), position and time are the latest.
+     * @private
+     */
+    static _mergePinch(q, p) {
+        q.scale *= p.scale;
+        for (let key of ['rotation', 'x', 'y', 'viewport_x', 'viewport_y',
+                         'time_stamp', 'button_mask', 'modifiers']) {
+            q[key] = p[key];
+        }
+        return true;
     }
 
     /* PINCH GESTURES */
@@ -814,7 +933,13 @@ class Widget extends Callback {
                          'wheel_delta_x', 'wheel_delta_y', 'source']) {
             delete payload[key];
         }
-        this.make_callback('pinch', payload);
+        if (state === 'move') {
+            this._coalesce('pinch', payload, Widget._mergePinch);
+        } else {
+            // start and end are never merged, and follow any pending move
+            this._flushCoalesced('pinch');
+            this.make_callback('pinch', payload);
+        }
     }
 
     /**

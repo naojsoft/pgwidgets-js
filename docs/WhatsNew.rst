@@ -11,6 +11,9 @@ Recent changes — since ``v0.5.0``
 * ``scroll`` payloads have new ``source`` (``"wheel"`` or
   ``"touchpad"``, a best guess), ``wheel_delta_x`` and ``wheel_delta_y``
   fields.
+* Touchpad ``scroll`` and ``pinch`` callbacks are coalesced to at most one
+  per ``Widget.COALESCE_MS`` (50 ms), with their deltas or scales merged,
+  so a remote or in-browser Python handler isn't swamped.
 
 Recent changes — since ``v0.4.3``
 ---------------------------------

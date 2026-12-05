@@ -73,6 +73,12 @@ Interactive widgets (Image, Canvas) support pointer and keyboard events:
   (``"start"``, ``"move"``, ``"end"``), ``scale`` (change since the last
   update) and ``rotation`` (degrees since the start; Safari only).  The
   browser's own page zoom is prevented over the widget.
+
+A touchpad reports scrolls and pinches at 60 Hz or more.  To keep from
+swamping the Python side, touchpad ``scroll`` and ``pinch`` (``"move"``)
+callbacks are coalesced: the first of a burst is sent at once, and those
+arriving within ``Widget.COALESCE_MS`` (50 ms) after it are merged into
+one (deltas added, pinch scales multiplied), so nothing is lost.
 - **key-down**, **key-up**, **key-press** -- keyboard events
 - **focus-in**, **focus-out** -- focus changes
 - **contextmenu** -- right-click context menu
