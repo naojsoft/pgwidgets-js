@@ -1,6 +1,17 @@
 What's New
 ==========
 
+Recent changes — since ``v0.5.0``
+---------------------------------
+
+* Interactive widgets (Image, Canvas, Label): new ``pinch`` callback for
+  a touchpad pinch (Chrome, Edge and Safari; Firefox on Linux doesn't
+  pass a pinch on to the page).  The browser no longer zooms the whole
+  page on a pinch or Ctrl+wheel over an interactive widget.
+* ``scroll`` payloads have new ``source`` (``"wheel"`` or
+  ``"touchpad"``, a best guess), ``wheel_delta_x`` and ``wheel_delta_y``
+  fields.
+
 Recent changes — since ``v0.4.3``
 ---------------------------------
 

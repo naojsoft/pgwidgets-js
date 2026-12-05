@@ -65,7 +65,14 @@ Interactive widgets (Image, Canvas) support pointer and keyboard events:
 - **pointer-down**, **pointer-up**, **pointer-move** -- mouse/touch events
 - **enter**, **leave** -- pointer enters/leaves the widget
 - **click**, **dblclick** -- click events
-- **scroll** -- scroll wheel
+- **scroll** -- scroll wheel or touchpad scroll; the payload's ``source``
+  is a best guess at which (``"wheel"`` or ``"touchpad"``), since browsers
+  don't report it, and ``wheel_delta_x``/``wheel_delta_y`` are 120 per
+  wheel click in every browser
+- **pinch** -- a touchpad pinch, with ``state``
+  (``"start"``, ``"move"``, ``"end"``), ``scale`` (change since the last
+  update) and ``rotation`` (degrees since the start; Safari only).  The
+  browser's own page zoom is prevented over the widget.
 - **key-down**, **key-up**, **key-press** -- keyboard events
 - **focus-in**, **focus-out** -- focus changes
 - **contextmenu** -- right-click context menu

@@ -485,7 +485,7 @@ WIDGETS = {
                       "enter", "leave", "click", "dblclick",
                       "scroll", "key-down", "key-up", "key-press",
                       "focus-in", "focus-out", "drop-start", "drop-end",
-                      "drag-over", "drop-progress", "contextmenu"],
+                      "drag-over", "drop-progress", "contextmenu", "pinch"],
     },
 
     "StatusBar": {
@@ -764,7 +764,7 @@ WIDGETS = {
                       "enter", "leave", "click", "dblclick",
                       "scroll", "key-down", "key-up", "key-press",
                       "focus-in", "focus-out", "drop-start", "drop-end", "drag-over",
-                      "drop-progress", "contextmenu"],
+                      "drop-progress", "contextmenu", "pinch"],
     },
 
     "TreeView": {
@@ -945,7 +945,7 @@ WIDGETS = {
                       "enter", "leave", "click", "dblclick",
                       "scroll", "key-down", "key-up", "key-press",
                       "focus-in", "focus-out", "drop-start", "drop-end", "drag-over",
-                      "contextmenu", "activated"],
+                      "contextmenu", "activated", "pinch"],
     },
 
     "HtmlView": {

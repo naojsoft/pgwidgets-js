@@ -615,7 +615,7 @@ class Widget extends Callback {
      */
     static INTERACTIVE_EVENTS = [
         'pointer-down', 'pointer-up', 'pointer-move', 'enter', 'leave',
-        'click', 'dblclick', 'scroll',
+        'click', 'dblclick', 'scroll', 'pinch',
         'key-down', 'key-up', 'key-press',
         'focus-in', 'focus-out',
         'drop-start', 'drop-end', 'drag-over', 'drop-progress', 'contextmenu',
@@ -662,8 +662,13 @@ class Widget extends Callback {
         el.addEventListener('pointerover', (e) => this._cb_redirect('enter', e));
         el.addEventListener('pointerout', (e) => this._cb_redirect('leave', e));
 
+        // Touchpad pinch (see _initPinchEvents).
+        this._initPinchEvents();
+
         // Mouse events.
-        el.addEventListener('wheel', (e) => this._cb_redirect('scroll', e));
+        // Not passive, so that subclasses can preventDefault() (e.g. to
+        // keep a Ctrl+wheel pinch from zooming the whole page).
+        el.addEventListener('wheel', (e) => this._onWheel(e), {passive: false});
         el.addEventListener('click', (e) => this._cb_redirect('click', e));
         el.addEventListener('dblclick', (e) => this._cb_redirect('dblclick', e));
 
@@ -684,6 +689,173 @@ class Widget extends Callback {
         // Focus events.
         el.addEventListener('focus', (e) => this._cb_redirect('focus-in', e), true);
         el.addEventListener('focusout', (e) => this._cb_redirect('focus-out', e), true);
+    }
+
+    /**
+     * Handle a DOM wheel event: fires the `scroll` callback.  Subclasses
+     * may override this to treat some wheel events differently.
+     * @param {WheelEvent} event
+     * @private
+     */
+    _onWheel(event) {
+        // A wheel event with Ctrl held is a touchpad pinch unless it looks
+        // like a wheel click (Ctrl + mouse wheel), which stays a `scroll`.
+        // The page is not zoomed in either case.
+        if (event.ctrlKey) {
+            event.preventDefault();
+            if (this._isWheelPinch(event)) {
+                this._onWheelPinch(event);
+                return;
+            }
+        }
+        this._cb_redirect('scroll', event);
+    }
+
+    /* PINCH GESTURES */
+
+    /**
+     * Wire up the `pinch` callback: a touchpad pinch, as the browser
+     * reports it.  Chrome, Edge and Firefox (where it gets one at all)
+     * report a touchpad pinch as wheel events with `ctrlKey` set; Safari
+     * reports it with its own gesture events.  Either way the browser
+     * would zoom the whole page, which this prevents over the widget.
+     *
+     * The payload has the pointer fields (see `_eventToPayload`) plus:
+     *
+     * | Field      | Type   | Description                                      |
+     * |------------|--------|--------------------------------------------------|
+     * | `state`    | string | `"start"`, `"move"` or `"end"`.                  |
+     * | `scale`    | number | Change in scale since the last update (1.0 for   |
+     * |            |        | `"start"` and `"end"`).                          |
+     * | `rotation` | number | Rotation (deg, clockwise) since the start; 0      |
+     * |            |        | except in Safari.                                |
+     * @private
+     */
+    _initPinchEvents() {
+        this.enable_callback('pinch');
+        // keep the browser from using the widget for its own touch
+        // gestures (e.g. Firefox zooming the page on a touchpad pinch)
+        this.element.style.touchAction = 'none';
+        this._wheelPinch = null;
+        this._gesturePinch = null;
+
+        let el = this.element;
+        el.addEventListener('gesturestart', (e) => {
+            e.preventDefault();
+            this._gesturePinch = {scale: 1.0};
+            this._emitPinch(e, 'start', 1.0, 0.0);
+        }, {passive: false});
+        el.addEventListener('gesturechange', (e) => {
+            e.preventDefault();
+            if (this._gesturePinch === null) return;
+            let scale = e.scale / this._gesturePinch.scale;
+            this._gesturePinch.scale = e.scale;
+            this._emitPinch(e, 'move', scale, e.rotation);
+        }, {passive: false});
+        el.addEventListener('gestureend', (e) => {
+            e.preventDefault();
+            if (this._gesturePinch === null) return;
+            this._gesturePinch = null;
+            this._emitPinch(e, 'end', 1.0, e.rotation);
+        }, {passive: false});
+    }
+
+    /**
+     * Is this Ctrl+wheel event a touchpad pinch?  A pinch scrolls by a
+     * few pixels at a time; a wheel click is reported in lines (Firefox)
+     * or as ~100-120 pixels, still 30 at the smallest page zoom (25%).
+     * (Chrome's wheelDelta is +/-120 for a pinch too, so it can't be
+     * used to tell them apart.)
+     * @private
+     */
+    _isWheelPinch(event) {
+        return (event.ctrlKey && event.deltaMode === 0 &&
+                Math.abs(event.deltaX) < 30 && Math.abs(event.deltaY) < 30);
+    }
+
+    /**
+     * Turn a Ctrl+wheel touchpad pinch into pinch events.  There is no
+     * start or end event, so the gesture starts with its first wheel
+     * event and ends when they stop coming.
+     * @private
+     */
+    _onWheelPinch(event) {
+        if (this._gesturePinch !== null) {
+            // Safari is already reporting this pinch
+            return;
+        }
+        if (this._wheelPinch === null) {
+            this._wheelPinch = {timer: null};
+            this._emitPinch(event, 'start', 1.0, 0.0);
+        }
+        // the usual mapping of pinch wheel deltas to a scale factor
+        let scale = Math.exp(-event.deltaY / 100.0);
+        this._emitPinch(event, 'move', scale, 0.0);
+        clearTimeout(this._wheelPinch.timer);
+        this._wheelPinch.timer = setTimeout(() => {
+            this._wheelPinch = null;
+            this._emitPinch(event, 'end', 1.0, 0.0);
+        }, 200);
+    }
+
+    /** @private */
+    _emitPinch(event, state, scale, rotation) {
+        let payload = this._eventToPayload(event);
+        payload.type = 'pinch';
+        payload.state = state;
+        payload.scale = scale;
+        payload.rotation = rotation;
+        if (payload.modifiers) {
+            // Ctrl is how the browser marks a pinch, not a key press
+            payload.modifiers = payload.modifiers.filter((m) => m !== 'ctrl');
+        }
+        // wheel fields don't describe a pinch
+        for (let key of ['delta_x', 'delta_y', 'delta_z', 'delta_mode',
+                         'wheel_delta_x', 'wheel_delta_y', 'source']) {
+            delete payload[key];
+        }
+        this.make_callback('pinch', payload);
+    }
+
+    /**
+     * Guess whether a wheel event came from a mouse wheel or a touchpad.
+     *
+     * Browsers don't say.  A mouse wheel click is reported in lines or
+     * pages (Firefox), or with a legacy `wheelDelta` that is a multiple of
+     * 120 (Chrome, Firefox, Safari); a touchpad scrolls by small, varied
+     * pixel amounts.  A touchpad delta can occasionally be a multiple of
+     * 120 too, so an event that comes soon after a touchpad event is
+     * taken to be part of the same touchpad scroll.
+     * @param {WheelEvent} event
+     * @returns {string} `'wheel'` or `'touchpad'`
+     * @private
+     */
+    _wheelSource(event) {
+        if (event._pgwSource !== undefined) {
+            return event._pgwSource;
+        }
+        let src;
+        if (event.deltaMode !== 0) {
+            src = 'wheel';
+        } else {
+            let wx = event.wheelDeltaX, wy = event.wheelDeltaY;
+            if (wx === undefined || wy === undefined) {
+                src = (Number.isInteger(event.deltaX) &&
+                       Number.isInteger(event.deltaY)) ? 'wheel' : 'touchpad';
+            } else {
+                src = ((wx !== 0 || wy !== 0) && wx % 120 === 0 &&
+                       wy % 120 === 0) ? 'wheel' : 'touchpad';
+            }
+            if (src === 'wheel' && this._lastTouchpadTime !== undefined &&
+                event.timeStamp - this._lastTouchpadTime < 150) {
+                src = 'touchpad';
+            }
+        }
+        if (src === 'touchpad') {
+            this._lastTouchpadTime = event.timeStamp;
+        }
+        event._pgwSource = src;
+        return src;
     }
 
     /** @private */
@@ -763,6 +935,12 @@ class Widget extends Callback {
      * | `delta_z`    | number | Z-axis scroll amount (rarely used).             |
      * | `delta_mode` | number | Unit of delta values: 0 = pixels, 1 = lines,   |
      * |              |        | 2 = pages.                                      |
+     * | `wheel_delta_x` | number? | Legacy `wheelDeltaX`: 120 per wheel click,  |
+     * |              |        | positive = left; null if unsupported.           |
+     * | `wheel_delta_y` | number? | Legacy `wheelDeltaY`: 120 per wheel click,  |
+     * |              |        | positive = up; null if unsupported.             |
+     * | `source`     | string | Best guess at the device: `"wheel"` or          |
+     * |              |        | `"touchpad"` (browsers don't report it).        |
      *
      * ### Keyboard fields
      * Present on: `key-down`, `key-up`, `key-press`.
@@ -857,6 +1035,12 @@ class Widget extends Callback {
             out.delta_y = event.deltaY;
             out.delta_z = event.deltaZ;
             out.delta_mode = event.deltaMode;
+            // legacy, but 120 per wheel click in every browser
+            out.wheel_delta_x = (event.wheelDeltaX === undefined) ?
+                null : event.wheelDeltaX;
+            out.wheel_delta_y = (event.wheelDeltaY === undefined) ?
+                null : event.wheelDeltaY;
+            out.source = this._wheelSource(event);
         }
         // Keyboard.
         if ('key' in event) {
