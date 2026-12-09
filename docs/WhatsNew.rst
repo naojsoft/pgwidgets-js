@@ -14,6 +14,10 @@ Recent changes — since ``v0.5.0``
 * Touchpad ``scroll`` and ``pinch`` callbacks are coalesced to at most one
   per ``Widget.COALESCE_MS`` (50 ms), with their deltas or scales merged,
   so a remote or in-browser Python handler isn't swamped.
+* When something listens to a widget's ``scroll`` callback, the browser
+  no longer also acts on the wheel event: e.g. Safari scrolling or
+  rubber-banding the page, or swiping back in history, on a two-finger
+  touchpad pan.
 
 Recent changes — since ``v0.4.3``
 ---------------------------------
