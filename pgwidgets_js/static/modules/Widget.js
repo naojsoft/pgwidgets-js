@@ -708,6 +708,14 @@ class Widget extends Callback {
                 return;
             }
         }
+        if (this.cb.scroll !== undefined && this.cb.scroll.length > 0) {
+            // Someone handles the scroll: don't let the browser use it
+            // too (e.g. Safari scrolling or rubber-banding the page, or
+            // swiping back in history, on a touchpad two-finger pan).
+            // Without a handler the wheel still scrolls an enclosing
+            // scroll area as usual.
+            event.preventDefault();
+        }
         let payload = this._eventToPayload(event);
         if (payload.source === 'touchpad') {
             // a touchpad sends a stream of small scrolls: merge them
