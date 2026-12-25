@@ -102,7 +102,9 @@ class MDISubWindow extends ContainerWidget {
         this.buttons.appendChild(this.lowerButton);
         this.buttons.appendChild(this.minimizeButton);
         this.buttons.appendChild(this.maximizeButton);
-        this.buttons.appendChild(this.closeButton);
+        if (this.mdi_widget.closable) {
+            this.buttons.appendChild(this.closeButton);
+        }
 
         this.child_container = document.createElement('div');
         this.child_container.className = 'mdi-child-container';
@@ -524,16 +526,22 @@ class MDISubWindow extends ContainerWidget {
             label: rec.state === 'maximized' ? 'Unmaximize' : 'Maximize',
             action: () => this.toggle_maximize(),
         });
-        items.push(null);
-        items.push({label: 'Close', action: () => this.signal_close()});
+        if (this.mdi_widget.closable) {
+            items.push(null);
+            items.push({label: 'Close', action: () => this.signal_close()});
+        }
         showWindowMenu(x, y, items, {armed: !!openEvent,
                                      openEvent: openEvent});
     }
 
-    /** Fires the 'page-close' callback and closes this sub-window. */
+    /**
+     * Fires the 'page-close' callback: the user asks to close this
+     * sub-window.  It is not closed: that is up to the application (e.g.
+     * with MDIWidget.close_child() or remove()), which may ask the user
+     * first, or keep it.
+     */
     signal_close() {
         this.mdi_widget.make_callback('page-close', this.get_child());
-        this.close();
     }
 
     /** Closes and removes this sub-window from the MDI workspace. */
@@ -554,7 +562,9 @@ class MDISubWindow extends ContainerWidget {
  *
  * Callbacks:
  * - 'page-switch': fired when a sub-window is raised/focused.
- * - 'page-close': fired when a sub-window close button is clicked.
+ * - 'page-close': fired when the user asks to close a sub-window (its
+ *   close button, or Close in its menu).  The sub-window is not closed:
+ *   the application closes it (close_child() or remove()) if it wants.
  */
 class MDIWidget extends ContainerWidget {
 
@@ -562,9 +572,12 @@ class MDIWidget extends ContainerWidget {
      * Creates a new MDI workspace.
      * @param {Object} [options] - Configuration options.
      * @param {HTMLElement} [options.element=null] - Optional pre-existing DOM element to use.
+     * @param {boolean} [options.closable=true] - Whether sub-windows have a
+     *   close button (and a Close item in their menu).
      */
     constructor(options = { }) {
         super();
+        this.closable = this.get_option(options, 'closable', true);
         this.element = this.get_option(options, 'element', null);
         if (this.element == null) {
             this.element = document.createElement('div');

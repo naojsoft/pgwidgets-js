@@ -29,6 +29,8 @@ vbox.add_widget(mdi, 1)
 
 cascade_action.on("activated", lambda: mdi.cascade_windows())
 tile_action.on("activated", lambda: mdi.tile_windows())
+# the close button of a sub-window asks to close it: do so
+mdi.on("page-close", lambda child: mdi.close_child(child))
 
 # --- Picker ---
 picker_content = Widgets.VBox(spacing=6, padding=8)

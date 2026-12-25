@@ -288,7 +288,7 @@ WIDGETS = {
     "MDIWidget": {
         "base": "container",
         "args": [],
-        "options": [],
+        "options": ["closable"],
         "methods": {
             "add_widget": ["child", "options"],
             "cascade_windows": [],

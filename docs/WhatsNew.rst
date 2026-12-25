@@ -4,6 +4,15 @@ What's New
 Recent changes — since ``v0.5.0``
 ---------------------------------
 
+* MDIWidget: new ``closable`` option (default ``true``); with ``false``,
+  sub-windows have no close button, and no Close item in their menu.
+* MDIWidget: **behavior change** -- the close button (or Close in the
+  menu) of a sub-window now only fires ``page-close``, as a TabWidget's
+  does; the sub-window is no longer closed by itself.  The application
+  closes it, with ``close_child(child)`` or ``remove(child)``, if it wants
+  to; it can now ask the user first, or keep the sub-window.  An
+  application that relied on the sub-window closing by itself must now
+  close it in its ``page-close`` callback.
 * TabWidget, StackWidget and MDIWidget: new ``set_tab_title(child,
   title)`` method, to change the title of a tab (or of an MDI sub-window)
   after it has been added.

@@ -35,6 +35,8 @@
 
     cascadeAction.add_callback('activated', () => mdi.cascade_windows());
     tileAction.add_callback('activated', () => mdi.tile_windows());
+    // the close button of a sub-window asks to close it: do so
+    mdi.add_callback('page-close', (w, child) => mdi.close_child(child));
 
     // --- Picker dialog (always visible in the MDI) ---
     let pickerContent = new Widgets.VBox();

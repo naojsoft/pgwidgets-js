@@ -638,7 +638,12 @@ MDIWidget
 
 Multiple Document Interface workspace with draggable, resizable sub-windows.
 
-**Constructor:** ``new Widgets.MDIWidget()``
+**Constructor:** ``new Widgets.MDIWidget({closable})``
+
+**Options:**
+
+- ``closable`` -- sub-windows have a close button, and a Close item in
+  their menu (default ``true``)
 
 **Methods:**
 
@@ -715,13 +720,18 @@ removed.
 
 **Right-click context menu:** title-bar right-click pops a menu
 with Raise, Lower, Shade (when ``shadeable``), Minimize, Maximize,
-and Close.  Same press-drag-release semantics as the menubar.
+and Close (when ``closable``).  Same press-drag-release semantics as
+the menubar.
 
 **Callbacks:**
 
 - ``child-added``, ``child-removed`` -- container child events.
 - ``page-switch`` -- fired when the active sub-window changes.
-- ``page-close`` -- fired when a sub-window is closed.
+- ``page-close`` -- fired when the user asks to close a sub-window
+  (its close button, or Close in its menu), with the child widget.
+  The sub-window is not closed: the application closes it, with
+  ``close_child(child)`` or ``remove(child)``, if it wants to (e.g.
+  after asking the user), as with the ``page-close`` of a TabWidget.
 - ``scrolled`` -- fired when the workspace is scrolled.
 
 .. code-block:: javascript

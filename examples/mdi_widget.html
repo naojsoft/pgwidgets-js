@@ -43,6 +43,8 @@
 
     cascadeAction.add_callback('activated', () => mdi_area.cascade_windows());
     tileAction.add_callback('activated', () => mdi_area.tile_windows());
+    // the close button of a sub-window asks to close it: do so
+    mdi_area.add_callback('page-close', (w, child) => mdi_area.close_child(child));
 
   </script>
 </body>
