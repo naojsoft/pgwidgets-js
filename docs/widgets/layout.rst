@@ -422,6 +422,8 @@ Tabbed container with switchable pages.
      - Return the index of a child's tab.
    * - ``highlight_tab(child, bgcolor)``
      - Highlight a tab with a background color.
+   * - ``set_tab_title(child, title)``
+     - Change the title shown on the tab of *child*.
    * - ``set_tab_position(tabpos)``
      - Change tab bar position.
 
@@ -519,6 +521,8 @@ Stacked pages without tab headers. Only one page is visible at a time.
      - Show page by index.
    * - ``get_index()``
      - Return current page index.
+   * - ``set_tab_title(child, title)``
+     - Change the title of a page (not shown, but kept for its options).
 
 **Callbacks:**
 
@@ -656,6 +660,9 @@ Multiple Document Interface workspace with draggable, resizable sub-windows.
      - Return the sub-window object for a child.
    * - ``get_configuration(child)``
      - Return ``{x, y, width, height, title}`` for a child's sub-window.
+   * - ``set_tab_title(child, title)``
+     - Change the title of a child's sub-window (as ``set_tab_title()``
+       of a TabWidget does for a tab).
    * - ``close_child(child)``
      - Close a sub-window.
    * - ``set_resistance(value)``

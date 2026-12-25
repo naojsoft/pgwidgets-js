@@ -311,6 +311,24 @@ console.log('detach');
     check('not detachable', !drag(b, 0, body));
 }
 
+console.log('set_tab_title');
+{
+    const a = make('a', { closable: true, movable: true, group: 1 });
+    const child = a.index_to_widget(1);
+    const closeButton = a.tab_info.get(a.tabs[1]).closeButton;
+    a.set_tab_title(child, 'renamed');
+    eq('title', titles(a), ['a0', 'renamed', 'a2']);
+    eq('header', headerTitles(a), ['a0', 'renamed', 'a2']);
+    const btn = a.tab_info.get(a.tabs[1]).tabButton;
+    check('keeps its close button', btn.childNodes.includes(closeButton));
+    a.set_tab_title(new Leaf('z'), 'nothing');
+    eq('a child that is not a tab: no change', titles(a), ['a0', 'renamed', 'a2']);
+    // the new title goes with the tab to another widget
+    const b = make('b', { movable: true, group: 1 }, 1);
+    b.move_tab_from(a, child, -1);
+    eq('moved with its new title', titles(b), ['b0', 'renamed']);
+}
+
 if (failures) {
     console.log(`${failures} failure(s)`);
     process.exit(1);

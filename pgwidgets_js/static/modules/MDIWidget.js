@@ -894,6 +894,18 @@ class MDIWidget extends ContainerWidget {
     }
 
     /**
+     * Changes the title shown on the sub-window of the given child widget.
+     * @param {Widget} child - The child widget whose sub-window to retitle.
+     * @param {string} title - The new title.
+     */
+    set_tab_title(child, title) {
+        const subwin = this.get_subwin(child);
+        if (subwin) {
+            subwin.set_title(title);
+        }
+    }
+
+    /**
      * Returns the content child widgets (not the MDISubWindow wrappers).
      * @returns {Widget[]} Array of content widgets.
      */

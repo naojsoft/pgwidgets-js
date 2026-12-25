@@ -166,6 +166,7 @@ class TabWidget extends ContainerWidget {
         }
         const tab_id = `tab_${this.tab_id_counter++}`;
         let tabButton = null;
+        let closeButton = null;
         let content = child.get_element();
         
         if (this.tabPos !== 'none') {
@@ -173,7 +174,7 @@ class TabWidget extends ContainerWidget {
             tabButton.textContent = title;
 
             if (this.closable) {
-                const closeButton = document.createElement('span');
+                closeButton = document.createElement('span');
                 closeButton.className = 'tab-close';
                 closeButton.innerHTML =
                     '<svg viewBox="0 0 10 10">' +
@@ -204,7 +205,7 @@ class TabWidget extends ContainerWidget {
             }
         }
 
-        let tab_rec = { title, content, tabButton, child };
+        let tab_rec = { title, content, tabButton, closeButton, child };
         this.tab_info.set(tab_id, tab_rec);
         this.tabs.splice(index, 0, tab_id);
 
@@ -498,6 +499,27 @@ class TabWidget extends ContainerWidget {
         }
         const index = this.tabs.indexOf(this.current_tab_id);
         return index;
+    }
+
+    /**
+     * Changes the title shown on the tab of the given child widget.  The
+     * tab keeps the new title if it is later moved to another TabWidget.
+     * @param {Widget} child - The child widget whose tab to retitle.
+     * @param {string} title - The new title.
+     */
+    set_tab_title(child, title) {
+        const tab_id = this.get_tab_id(child);
+        if (tab_id === null) return;
+        const tab_rec = this.tab_info.get(tab_id);
+        tab_rec.title = title;
+        const button = tab_rec.tabButton;
+        if (button) {
+            // setting the text removes the close button: put it back
+            button.textContent = title;
+            if (tab_rec.closeButton) {
+                button.appendChild(tab_rec.closeButton);
+            }
+        }
     }
 
     /**

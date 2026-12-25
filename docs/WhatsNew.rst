@@ -4,6 +4,9 @@ What's New
 Recent changes — since ``v0.5.0``
 ---------------------------------
 
+* TabWidget, StackWidget and MDIWidget: new ``set_tab_title(child,
+  title)`` method, to change the title of a tab (or of an MDI sub-window)
+  after it has been added.
 * Interactive widgets (Image, Canvas, Label): new ``pinch`` callback for
   a touchpad pinch (Chrome, Edge and Safari; Firefox on Linux doesn't
   pass a pinch on to the page).  The browser no longer zooms the whole
