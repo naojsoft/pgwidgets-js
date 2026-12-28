@@ -34,6 +34,9 @@ shadeable})``
   ``true``).  Available from the right-click context menu and via
   double-click on the title bar.
 
+Pressing a mouse button anywhere in a TopLevel that is not on top raises
+it, in addition to whatever else the press does there.
+
 **Methods:**
 
 .. list-table::
@@ -711,6 +714,10 @@ Multiple Document Interface workspace with draggable, resizable sub-windows.
    * - ``toggle_shade()``
      - Roll up to just the title bar in place (only effective
        when ``shadeable`` was passed for this sub-window).
+
+**Raising:** pressing a mouse button anywhere in a sub-window that is not
+on top raises it (firing ``page-switch``), in addition to whatever else
+the press does there.
 
 **Active sub-window highlight:** the topmost sub-window's title bar
 is drawn slightly lighter (CSS class ``.mdi-active``), like the

@@ -101,6 +101,16 @@ class Dialog extends TopLevel {
         });
     }
 
+    /**
+     * Raises the dialog to the front.  A modal dialog is already in front:
+     * the stylesheet keeps it just above its overlay, and an inline z-index
+     * would put it behind the overlay.
+     */
+    raise_() {
+        if (this._modal) return;
+        super.raise_();
+    }
+
     /** Hides the dialog, removing the modal overlay if present. */
     hide() {
         super.hide();

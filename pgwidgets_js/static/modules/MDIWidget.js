@@ -130,9 +130,14 @@ class MDISubWindow extends ContainerWidget {
         this.makeDraggable(this.element, this.titleBar);
         this.makeResizable(this.element);
 
-        // Add click event to bring the window to the top when
-        // title bar is clicked
-        this.titleBar.addEventListener('mousedown', () => this.raise_());
+        // A press anywhere in the window brings it to the top, in addition
+        // to whatever else the press does.  Listen in the capture phase,
+        // so that this works even if the content stops propagation.
+        this.element.addEventListener('pointerdown', (e) => {
+            // don't raise a window that is about to be lowered
+            if (this.lowerButton.contains(e.target)) return;
+            if (!this._isOnTop()) this.raise_();
+        }, true);
 
         // Right-press on the title bar opens the context menu.  Use
         // mousedown so press-drag-release behaves like the menubar.
@@ -437,6 +442,18 @@ class MDISubWindow extends ContainerWidget {
         this.raise_();
     }
     
+    /**
+     * Whether this sub-window is strictly above all of the others.
+     * @private
+     */
+    _isOnTop() {
+        const zOf = (subwin) =>
+            parseInt(subwin.get_element().style.zIndex, 10) || 0;
+        const myZ = zOf(this);
+        return this.mdi_widget.children.every(
+            (subwin) => subwin === this || zOf(subwin) < myZ);
+    }
+
     /** Raises the sub-window to the top of the z-order. */
     raise_() {
         // Place this window above all others.  Use (max existing z)+1

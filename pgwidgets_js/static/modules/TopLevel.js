@@ -85,6 +85,40 @@ class TopLevel extends ContainerWidget {
         if (resizable) {
             this._makeResizable();
         }
+
+        // A press anywhere in the window brings it to the top, in addition
+        // to whatever else the press does.  Listen in the capture phase,
+        // so that this works even if the content stops propagation.
+        this.element.addEventListener('pointerdown', (e) => {
+            // don't raise a window that is about to be lowered
+            if (this._lowerButton && this._lowerButton.contains(e.target)) {
+                return;
+            }
+            if (this._maxOtherZ() >= this._getZ(this.element)) this.raise_();
+        }, true);
+    }
+
+    /** @private Inline z-index of an element, 0 if it has none. */
+    _getZ(el) {
+        return parseInt(el.style.zIndex, 10) || 0;
+    }
+
+    /**
+     * Highest z-index among the other TopLevels (-Infinity if none).
+     * Other children of the body, such as popup menus, are not counted:
+     * they belong above any TopLevel.  Nor are modal dialogs, which are
+     * kept above everything else by the stylesheet.
+     * @private
+     */
+    _maxOtherZ() {
+        let max = -Infinity;
+        for (let el of document.body.children) {
+            if (el === this.element) continue;
+            if (!el.classList.contains('toplevel-widget')) continue;
+            if (el.classList.contains('dialog-modal')) continue;
+            max = Math.max(max, this._getZ(el));
+        }
+        return max;
     }
 
     /**
@@ -456,13 +490,7 @@ class TopLevel extends ContainerWidget {
      * Raises this TopLevel to the front (highest z-order).
      */
     raise_() {
-        // Find the highest zIndex among sibling TopLevel elements
-        let max = 0;
-        for (let el of document.body.children) {
-            let z = parseInt(el.style.zIndex) || 0;
-            if (z > max) max = z;
-        }
-        this.element.style.zIndex = max + 1;
+        this.element.style.zIndex = Math.max(0, this._maxOtherZ()) + 1;
     }
 
     /**

@@ -4,6 +4,14 @@ What's New
 Recent changes — since ``v0.5.0``
 ---------------------------------
 
+* MDIWidget, TopLevel and Dialog: pressing a mouse button anywhere in a
+  window that is not on top now raises it, in addition to whatever else
+  the press does there.  (Presses inside an embedded iframe are not seen
+  by the page, so they don't raise the window.)
+* MDIWidget: ``page-switch`` no longer fires for a press on the title bar
+  of the sub-window that is already on top.
+* TopLevel: ``raise_()`` no longer puts the window above open popup menus,
+  and no longer puts a modal Dialog behind its own overlay.
 * MDIWidget: new ``closable`` option (default ``true``); with ``false``,
   sub-windows have no close button, and no Close item in their menu.
 * MDIWidget: **behavior change** -- the close button (or Close in the
