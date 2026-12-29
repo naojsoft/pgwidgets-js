@@ -132,6 +132,10 @@ ToolBar
 
 Toolbar with buttons, toggles, spacers, and separators.
 
+If the toolbar is too small for its contents, a small button appears at
+each end that scrolls to more of them.  The mouse wheel also scrolls the
+toolbar then, instead of e.g. changing the value of a ``SpinBox`` in it.
+
 **Constructor:** ``new Widgets.ToolBar({orientation})``
 
 **Options:**

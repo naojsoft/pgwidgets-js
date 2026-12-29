@@ -14,6 +14,9 @@ Recent changes — since ``v0.5.3``
   When one is restored, maximized or closed, the others close the gap.
 * MDIWidget: sub-windows added before the widget is shown are staggered,
   instead of all being in the upper left corner.
+* ToolBar: if a toolbar is too small for its contents, a button appears at
+  each end that scrolls to more of them; so does the mouse wheel.  See
+  :ref:`widget-toolbar`.
 * MDIWidget: a maximized sub-window can no longer be dragged by its title
   bar, which made it lose the geometry to go back to.
 
