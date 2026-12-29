@@ -39,6 +39,7 @@ class FakeElement {
     }
     addEventListener(type, fn) { (this.listeners[type] ??= []).push(fn); }
     removeEventListener() {}
+    querySelectorAll() { return []; }
     fire(type, props = {}) {
         const e = { type, target: this, used: false, deltaX: 0, deltaY: 0,
                     deltaMode: 0, preventDefault() { this.used = true; },
@@ -94,6 +95,7 @@ globalThis.requestAnimationFrame = () => 0;
 
 const assert = (await import('node:assert')).default;
 const { ToolBar } = await import('../pgwidgets_js/static/modules/ToolBar.js');
+const { Menu } = await import('../pgwidgets_js/static/modules/Menu.js');
 const { Label } = await import('../pgwidgets_js/static/modules/Label.js');
 
 // what the buttons look like: 'hidden', 'disabled' or 'enabled'
@@ -163,6 +165,43 @@ for (const orientation of ['horizontal', 'vertical']) {
     bar.destroy();
     // a late call does nothing
     bar._syncScrollButtons();
+}
+
+// the menu of an action isn't cut off by the toolbar: while it is open, it
+// is in the body, at the action
+{
+    const bar = new ToolBar();
+    const menu = new Menu();
+    const action = bar.add_action({ text: 'x', menu });
+    const elt = action.get_element(), menu_elt = menu.get_element();
+    const { body } = document;
+    elt.getBoundingClientRect = () => ({ left: 30, bottom: 25 });
+    elt.contains = (e) => e === elt;
+    menu_elt.contains = (e) => e === item;
+    const item = { closest: () => item, click() { this.clicked = true; } };
+
+    assert.equal(menu_elt.style.display, 'none');
+    elt.fire('mousedown');
+    assert.equal(menu_elt.parentNode, body);
+    assert.equal(menu_elt.style.display, '');
+    assert.deepEqual([menu_elt.style.position, menu_elt.style.left,
+                      menu_elt.style.top], ['fixed', '30px', '25px']);
+    // a press in the menu leaves it open, and releasing on an item chooses it
+    action._onDocumentMouseDown({ target: item });
+    assert.equal(menu_elt.parentNode, body);
+    action._onDocumentMouseUp({ target: item });
+    assert.ok(item.clicked);
+    menu_elt.fire('menuaction-select');
+    assert.equal(menu_elt.parentNode, elt);
+    assert.equal(menu_elt.style.display, 'none');
+
+    // a press elsewhere closes it, and so does removing the action
+    elt.fire('mousedown');
+    action._onDocumentMouseDown({ target: body });
+    assert.equal(menu_elt.parentNode, elt);
+    elt.fire('mousedown');
+    bar.remove(action, true);
+    assert.equal(menu_elt.parentNode, elt);
 }
 
 console.log('all passed');

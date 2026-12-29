@@ -221,10 +221,10 @@ class ToolBarAction extends Widget {
         if (this._menuOpen) {
             this._closeMenu();
         }
+        let old_menu = this._menu;
         this._menu = menu;
         // Remove old menu element if present
-        let old = this.element.querySelector('.menu-widget');
-        if (old) old.remove();
+        if (old_menu) old_menu.get_element().remove();
         if (menu) {
             this._setupMenu(menu);
         }
@@ -237,9 +237,8 @@ class ToolBarAction extends Widget {
     _setupMenu(menu) {
         let menuElt = menu.get_element();
         menuElt.style.display = 'none';
-        menuElt.style.position = 'absolute';
+        menuElt.style.position = 'fixed';
         menuElt.style.zIndex = '1000000';
-        this.element.style.position = 'relative';
         this.element.appendChild(menuElt);
 
         // auto-close when a menu action is selected
@@ -255,8 +254,12 @@ class ToolBarAction extends Widget {
     _openMenu() {
         if (!this._menu) return;
         let menuElt = this._menu.get_element();
-        menuElt.style.top = this.element.offsetHeight + 'px';
-        menuElt.style.left = '0px';
+        // NOTE: while it is open the menu is in the body, because the
+        // toolbar cuts off what doesn't fit (see ToolBar)
+        let rect = this.element.getBoundingClientRect();
+        menuElt.style.top = rect.bottom + 'px';
+        menuElt.style.left = rect.left + 'px';
+        document.body.appendChild(menuElt);
         menuElt.style.display = '';
         this._menuOpen = true;
         this.element.classList.add('active');
@@ -269,12 +272,24 @@ class ToolBarAction extends Widget {
      */
     _closeMenu() {
         if (!this._menu) return;
-        this._menu.get_element().style.display = 'none';
+        let menuElt = this._menu.get_element();
+        menuElt.style.display = 'none';
+        this.element.appendChild(menuElt);
         this._menuOpen = false;
         this._armed = false;
         this.element.classList.remove('active');
         document.removeEventListener('mousedown', this._onDocumentMouseDown);
         document.removeEventListener('mouseup', this._onDocumentMouseUp);
+    }
+
+    /**
+     * Destroys the action, closing its menu if it is open.
+     */
+    destroy() {
+        if (this._menuOpen) {
+            this._closeMenu();
+        }
+        super.destroy();
     }
 
     /**
@@ -294,7 +309,7 @@ class ToolBarAction extends Widget {
 
         // Released on a menu action: activate it
         let actionElt = e.target.closest('.menuaction-widget');
-        if (actionElt && this.element.contains(actionElt)) {
+        if (actionElt && this._menu.get_element().contains(actionElt)) {
             actionElt.click();
             return;
         }
@@ -308,7 +323,8 @@ class ToolBarAction extends Widget {
      * @private
      */
     _onDocumentMouseDown = (e) => {
-        if (!this.element.contains(e.target)) {
+        if (!this.element.contains(e.target) &&
+            !this._menu.get_element().contains(e.target)) {
             this._closeMenu();
         }
     }
