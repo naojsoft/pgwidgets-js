@@ -6,6 +6,23 @@ import {showWindowMenu} from "./WindowMenu.js";
 
 const default_icon_url = new URL("../icons/pgicon.svg", import.meta.url).href;
 
+// title bar buttons that depend on the state of the window
+const ICONS = {
+    // horizontal line at bottom
+    minimize: '<svg viewBox="0 0 10 10">' +
+        '<line x1="2" y1="8" x2="8" y2="8" />' +
+        '</svg>',
+    // square outline
+    maximize: '<svg viewBox="0 0 10 10">' +
+        '<rect x="1.5" y="1.5" width="7" height="7" fill="none" />' +
+        '</svg>',
+    // two overlapping squares
+    restore: '<svg viewBox="0 0 10 10">' +
+        '<rect x="1" y="3" width="6" height="6" fill="none" />' +
+        '<rect x="3" y="1" width="6" height="6" fill="none" />' +
+        '</svg>',
+};
+
 /**
  * An individual sub-window within an MDIWidget workspace.
  * Supports dragging, resizing, minimize, maximize, raise, lower, and close.
@@ -36,6 +53,7 @@ class MDISubWindow extends ContainerWidget {
         this._shadeable = (opts && opts.shadeable !== undefined)
             ? !!opts.shadeable : true;
         this._savedHeight = null;  // set when shaded
+        this._movedMinimized = false;  // moved since it was minimized?
 
         this.enable_callback('move');
 
@@ -71,22 +89,16 @@ class MDISubWindow extends ContainerWidget {
             '</svg>';
         this.lowerButton.onclick = () => this.lower();
 
-        // minimize: horizontal line at bottom
+        // minimize (or restore)
         this.minimizeButton = document.createElement('div');
         this.minimizeButton.className = 'mdi-button';
-        this.minimizeButton.innerHTML =
-            '<svg viewBox="0 0 10 10">' +
-            '<line x1="2" y1="8" x2="8" y2="8" />' +
-            '</svg>';
+        this.minimizeButton.innerHTML = ICONS.minimize;
         this.minimizeButton.onclick = () => this.toggle_minimize();
 
-        // maximize: square outline
+        // maximize (or restore)
         this.maximizeButton = document.createElement('div');
         this.maximizeButton.className = 'mdi-button';
-        this.maximizeButton.innerHTML =
-            '<svg viewBox="0 0 10 10">' +
-            '<rect x="1.5" y="1.5" width="7" height="7" fill="none" />' +
-            '</svg>';
+        this.maximizeButton.innerHTML = ICONS.maximize;
         this.maximizeButton.onclick = () => this.toggle_maximize();
 
         // close: X
@@ -118,12 +130,20 @@ class MDISubWindow extends ContainerWidget {
         this.element.appendChild(this.child_container);
         this.children.push(child);
 
-        // Random placement of subwindow
         let wsRect = this.mdi_widget.workspace.getBoundingClientRect();
-        let maxX = Math.max(0, wsRect.width - width);
-        let maxY = Math.max(0, wsRect.height - height);
-        style.left = Math.floor(Math.random() * maxX) + 'px';
-        style.top = Math.floor(Math.random() * maxY) + 'px';
+        if (wsRect.width === 0 || wsRect.height === 0) {
+            // The workspace is not laid out yet: stagger the subwindows, so
+            // that they don't hide each other's title bar
+            const offset = 30 * (this.mdi_widget.children.length % 10);
+            style.left = offset + 'px';
+            style.top = offset + 'px';
+        } else {
+            // Random placement of subwindow
+            let maxX = Math.max(0, wsRect.width - width);
+            let maxY = Math.max(0, wsRect.height - height);
+            style.left = Math.floor(Math.random() * maxX) + 'px';
+            style.top = Math.floor(Math.random() * maxY) + 'px';
+        }
 
         //this.mdi_widget.add_widget(this);
 
@@ -169,12 +189,17 @@ class MDISubWindow extends ContainerWidget {
 
     /**
      * Sets the position of the sub-window within the MDI workspace.
+     * A maximized sub-window is restored first.
      * @param {number} x - Left position in pixels.
      * @param {number} y - Top position in pixels.
      */
     set_position(x, y) {
+        if (this.get_state().state === 'maximized') {
+            this._restore();
+        }
         this.element.style.left = x + 'px';
         this.element.style.top = y + 'px';
+        this._minimizedMoved();
         if (this.mdi_widget) {
             this.mdi_widget._updateWorkspaceSize();
         }
@@ -185,7 +210,14 @@ class MDISubWindow extends ContainerWidget {
         this.set_position(x, y);
     }
 
+    /**
+     * Resizes the sub-window.  A minimized or maximized sub-window is
+     * restored first.
+     * @param {number} width - Width in pixels.
+     * @param {number} height - Height in pixels.
+     */
     resize(width, height) {
+        this._restore();
         super.resize(width, height);
         if (this.mdi_widget) {
             this.mdi_widget._updateWorkspaceSize();
@@ -231,6 +263,65 @@ class MDISubWindow extends ContainerWidget {
     };
 
     /**
+     * Changes the state, and what depends on it: whether the content is
+     * shown, and the icons of the buttons.  Not the geometry.
+     * @param {string} state - 'normal', 'tiled', 'minimized' or 'maximized'.
+     * @private
+     */
+    _setState(state) {
+        const wasMinimized = (this.get_state().state === 'minimized');
+        this.get_state().state = state;
+        this._movedMinimized = false;
+        this.child_container.style.display =
+            (state === 'minimized') ? 'none' : '';
+        this.minimizeButton.innerHTML =
+            (state === 'minimized') ? ICONS.restore : ICONS.minimize;
+        this.maximizeButton.innerHTML =
+            (state === 'maximized') ? ICONS.restore : ICONS.maximize;
+        if (wasMinimized) {
+            this.mdi_widget._arrangeMinimized();
+        }
+    }
+
+    /**
+     * Notes that the sub-window was moved, if it is minimized: it then stays
+     * where it is, and the others close the gap.
+     * @private
+     */
+    _minimizedMoved() {
+        if (this.get_state().state === 'minimized') {
+            this._movedMinimized = true;
+            this.mdi_widget._arrangeMinimized();
+        }
+    }
+
+    /**
+     * Whether the geometry is one to go back to, i.e. the sub-window is
+     * neither minimized nor maximized.
+     * @private
+     */
+    _hasOwnGeometry() {
+        const state = this.get_state().state;
+        return state !== 'minimized' && state !== 'maximized';
+    }
+
+    /**
+     * Undoes minimizing or maximizing: goes back to the saved geometry.
+     * @private
+     */
+    _restore() {
+        if (this._hasOwnGeometry()) return;
+        const rec = this.get_state();
+        const style = this.element.style;
+        style.width = rec.width;
+        style.height = rec.height;
+        style.left = rec.left;
+        style.top = rec.top;
+        this._setState('normal');
+        this.mdi_widget._updateWorkspaceSize();
+    }
+
+    /**
      * Returns the child widget contained in this sub-window.
      * @returns {Widget} The child widget.
      */
@@ -247,10 +338,15 @@ class MDISubWindow extends ContainerWidget {
         let baseX, baseY;
         let offsetX, offsetY;
         let isMoving = false;
+        let hasMoved = false;
         let rec = this.get_state();
 
         handle.addEventListener('mousedown', (e) => {
             if (e.button !== 0) return;  // left button only
+            // a press on a button is not the start of a move
+            if (e.target.closest('.mdi-button')) return;
+            // a maximized window stays where it is
+            if (this.get_state().state === 'maximized') return;
             e.preventDefault();
             let wsRect = this.mdi_widget.workspace.getBoundingClientRect();
             baseX = Math.floor(wsRect.left);
@@ -258,6 +354,7 @@ class MDISubWindow extends ContainerWidget {
             offsetX = Math.floor(e.x - this.element.getBoundingClientRect().left);
             offsetY = Math.floor(e.y - this.element.getBoundingClientRect().top);
             isMoving = true;
+            hasMoved = false;
         });
 
         this.handleDrag = (e) => {
@@ -267,7 +364,10 @@ class MDISubWindow extends ContainerWidget {
 
                 element.style.left = x + 'px';
                 element.style.top = y + 'px';
-                this.update_state(rec);
+                hasMoved = true;
+                if (this._hasOwnGeometry()) {
+                    this.update_state(rec);
+                }
 
                 this.raise_();
                 this.mdi_widget._updateWorkspaceSize();
@@ -278,6 +378,7 @@ class MDISubWindow extends ContainerWidget {
         document.addEventListener('mouseup', () => {
             if (isMoving) {
                 isMoving = false;
+                if (hasMoved) this._minimizedMoved();
                 this.make_callback('move',
                     parseInt(element.style.left) || 0,
                     parseInt(element.style.top) || 0);
@@ -327,6 +428,11 @@ class MDISubWindow extends ContainerWidget {
             const minW = 60;
             const minH = 40;
 
+            if (dx === 0 && dy === 0 && !this._hasOwnGeometry()) return;
+            // a minimized or maximized window becomes a normal one
+            this._unshade();
+            this._setState('normal');
+
             if (corner === 'se') {
                 element.style.width = Math.max(minW, startW + dx) + 'px';
                 element.style.height = Math.max(minH, startH + dy) + 'px';
@@ -350,7 +456,6 @@ class MDISubWindow extends ContainerWidget {
             }
 
             this.update_state(rec);
-            rec.state = 'normal';
             this.raise_();
             this.mdi_widget._updateWorkspaceSize();
         };
@@ -373,8 +478,9 @@ class MDISubWindow extends ContainerWidget {
             e.stopPropagation();
             startX = e.clientX;
             startY = e.clientY;
-            startW = element.offsetWidth;
-            startH = element.offsetHeight;
+            // (without the border, like the size in the style)
+            startW = element.clientWidth;
+            startH = element.clientHeight;
             startLeft = parseInt(element.style.left) || 0;
             startTop = parseInt(element.style.top) || 0;
             document.addEventListener('mousemove', onMouseMove);
@@ -385,26 +491,15 @@ class MDISubWindow extends ContainerWidget {
     /** Toggles the sub-window between minimized and normal states. */
     toggle_minimize() {
         const rec = this.get_state();
-        let style = this.element.style;
         if (rec.state === 'minimized') {
-            // Restore the window to its previous state
-            this.child_container.style.display = '';
-            style.width = rec.width;
-            style.height = rec.height;
-            style.left = rec.left;
-            style.top = rec.top;
-            rec.state = 'normal';
-            this.mdi_widget._layoutMinimized();
+            this._restore();
         } else {
             // Minimize: save state, hide content, show only title bar
-            if (rec.state === 'normal') {
+            if (this._hasOwnGeometry()) {
                 this.update_state(rec);
             }
-            this.child_container.style.display = 'none';
-            style.width = 'auto';
-            style.height = 'auto';
-            rec.state = 'minimized';
-            this.mdi_widget._layoutMinimized();
+            this._setState('minimized');
+            this.mdi_widget._placeMinimized(this);
         }
 
         this.raise_();
@@ -413,35 +508,29 @@ class MDISubWindow extends ContainerWidget {
     /** Toggles the sub-window between maximized and normal states. */
     toggle_maximize() {
         const workspace = this.mdi_widget._viewport;
-        let style = this.element.style;
         const pad = 5;
-        // Check if the window is currently maximized
         const rec = this.get_state();
         if (rec.state === 'maximized') {
-            // Restore the window to its previous state
-            style.width = rec.width;
-            style.height = rec.height;
-            style.left = rec.left;
-            style.top = rec.top;
-            rec.state = 'normal';
+            this._restore();
         } else {
+            this._unshade();
             // Maximize the window and store its state
-            if (rec.state === 'normal') {
+            if (this._hasOwnGeometry()) {
                 this.update_state(rec);
-            };
-            let width = Math.floor(workspace.clientWidth - pad);
-            let height = Math.floor(workspace.clientHeight - pad);
-            style.width = width + 'px';
-            style.height = height + 'px';
+            }
+            let style = this.element.style;
+            style.width = Math.floor(workspace.clientWidth - pad) + 'px';
+            style.height = Math.floor(workspace.clientHeight - pad) + 'px';
             style.left = '0';
             style.top = '0';
-            rec.state = 'maximized';
+            this._setState('maximized');
+            this.mdi_widget._updateWorkspaceSize();
         }
-        
+
         // Bring the window to the top when maximized or restored
         this.raise_();
     }
-    
+
     /**
      * Whether this sub-window is strictly above all of the others.
      * @private
@@ -497,12 +586,10 @@ class MDISubWindow extends ContainerWidget {
      * minimize, which auto-stacks at the bottom of the workspace.
      */
     toggle_shade() {
+        // a minimized window has nothing more to hide
+        if (this.get_state().state === 'minimized') return;
         if (this.element.classList.contains('mdi-shaded')) {
-            this.element.classList.remove('mdi-shaded');
-            if (this._savedHeight != null) {
-                this.element.style.height = this._savedHeight;
-                this._savedHeight = null;
-            }
+            this._unshade();
         } else {
             // Save current height so we can restore.
             this._savedHeight = this.element.style.height
@@ -511,6 +598,21 @@ class MDISubWindow extends ContainerWidget {
             this.element.style.height = 'auto';
         }
         this.raise_();
+    }
+
+    /** @private Undo toggle_shade(), if shaded. */
+    _unshade() {
+        if (!this.element.classList.contains('mdi-shaded')) return;
+        this.element.classList.remove('mdi-shaded');
+        if (this._savedHeight != null) {
+            this.element.style.height = this._savedHeight;
+            const rec = this.get_state();
+            if (rec.height === 'auto') {
+                // (minimized while it was shaded)
+                rec.height = this._savedHeight;
+            }
+            this._savedHeight = null;
+        }
     }
 
     /** @private Build and show the right-click context menu.
@@ -567,6 +669,7 @@ class MDISubWindow extends ContainerWidget {
         mdi.remove_child(this);
         mdi.windowStateMap.delete(this.element);
         this.element.remove();
+        mdi._arrangeMinimized();
         mdi._updateWorkspaceSize();
         mdi.make_callback('child-removed', this._child);
     }
@@ -650,7 +753,11 @@ class MDIWidget extends ContainerWidget {
         this.windowStateMap = new Map();
 
         // observe viewport size changes
-        this._resizeObserver = new ResizeObserver(() => this._syncScrollbars());
+        this._resizeObserver = new ResizeObserver(() => {
+            // minimized sub-windows stay at the bottom
+            this._arrangeMinimized();
+            this._updateWorkspaceSize();
+        });
         this._resizeObserver.observe(this._viewport);
 
         for (let name of ['page-switch', 'page-close', 'scrolled']) {
@@ -722,14 +829,10 @@ class MDIWidget extends ContainerWidget {
             // restore saved size (e.g. after tile, minimize, maximize)
             win_elt.style.width = rec.width;
             win_elt.style.height = rec.height;
-            if (rec.state === 'minimized') {
-                subwin.child_container.style.display = '';
-            }
-
             win_elt.style.left = offsetX + 'px';
             win_elt.style.top = offsetY + 'px';
             win_elt.style.zIndex = i + 1;
-            rec.state = "normal";
+            subwin._setState('normal');
 
             offsetX += 20;
             offsetY += 20;
@@ -763,14 +866,11 @@ class MDIWidget extends ContainerWidget {
             if (rec.state === 'normal') {
                 subwin.update_state(rec);
             }
-            if (rec.state === 'minimized') {
-                subwin.child_container.style.display = '';
-            }
             win_elt.style.width = tileWidth + 'px';
             win_elt.style.height = tileHeight + 'px';
             win_elt.style.left = col * tileWidth + 'px';
             win_elt.style.top = row * tileHeight + 'px';
-            rec.state = "tiled";
+            subwin._setState('tiled');
 
             col++;
             if (col >= columns) {
@@ -782,22 +882,86 @@ class MDIWidget extends ContainerWidget {
     }
 
     /**
-     * Lays out all minimized sub-windows in a row along the bottom of the workspace.
+     * Places a sub-window that was just minimized: in the first free place
+     * along the bottom of the workspace, from left to right and then upwards.
+     * @param {MDISubWindow} subwin - The minimized sub-window.
+     * @private
      */
-    _layoutMinimized() {
-        const workspaceH = this._viewport.clientHeight;
-        let x = 0;
-        for (let subwin of this.children) {
-            let rec = this.windowStateMap.get(subwin.get_element());
-            if (rec && rec.state === 'minimized') {
-                let style = subwin.get_element().style;
-                style.left = x + 'px';
-                // position so the bottom of the title bar sits at the bottom
-                let h = subwin.get_element().offsetHeight;
-                style.top = (workspaceH - h) + 'px';
-                x += subwin.get_element().offsetWidth + 2;
-            }
+    _placeMinimized(subwin) {
+        const el = subwin.get_element();
+        // just the title bar, with all of the title
+        el.style.width = 'max-content';
+        el.style.height = 'auto';
+        this._placeInRow(el, this._getMinimized()
+            .filter((other) => other !== subwin)
+            .map((other) => other.get_element()));
+        this._updateWorkspaceSize();
+    }
+
+    /** @private The minimized sub-windows. */
+    _getMinimized() {
+        return this.children.filter(
+            (subwin) => subwin.get_state().state === 'minimized');
+    }
+
+    /**
+     * Closes the gaps between the minimized sub-windows.  They keep their
+     * order.  The ones that the user moved stay where they are.
+     * @private
+     */
+    _arrangeMinimized() {
+        const minimized = this._getMinimized();
+        const placed = minimized.filter((s) => s._movedMinimized)
+            .map((s) => s.get_element());
+        const row = minimized.filter((s) => !s._movedMinimized)
+            .map((s) => s.get_element());
+        // from left to right and then upwards
+        const bottom = (el) => el.offsetTop + el.offsetHeight;
+        row.sort((a, b) => (bottom(b) - bottom(a)) ||
+                           (a.offsetLeft - b.offsetLeft));
+        for (let el of row) {
+            this._placeInRow(el, placed);
+            placed.push(el);
         }
+    }
+
+    /**
+     * Moves an element to the first free place along the bottom, from left
+     * to right and then upwards.
+     * @param {HTMLElement} el - The element of a minimized sub-window.
+     * @param {HTMLElement[]} otherElts - The ones that it shouldn't cover.
+     * @private
+     */
+    _placeInRow(el, otherElts) {
+        const gap = 2;
+        const [w, h] = [el.offsetWidth, el.offsetHeight];
+        const others = otherElts.map((o) => ({
+            left: o.offsetLeft, top: o.offsetTop,
+            right: o.offsetLeft + o.offsetWidth,
+            bottom: o.offsetTop + o.offsetHeight}));
+
+        const place = () => {
+            let y = Math.max(0, this._viewport.clientHeight - h);
+            for (;;) {
+                const row = others.filter(
+                    (o) => o.top < y + h && y < o.bottom);
+                const xs = [0, ...row.map((o) => o.right + gap)];
+                for (let x of xs.sort((a, b) => a - b)) {
+                    const fits = (x === 0
+                                  || x + w <= this._viewport.clientWidth);
+                    if (fits && !row.some(
+                        (o) => o.left < x + w && x < o.right)) {
+                        return [x, y];
+                    }
+                }
+                // no place left at all?
+                if (h <= 0 || y < h) return [0, y];
+                y -= h;
+            }
+        };
+        const [x, y] = place();
+        el.style.left = x + 'px';
+        el.style.top = y + 'px';
     }
 
     /**

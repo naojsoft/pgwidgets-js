@@ -1,6 +1,22 @@
 What's New
 ==========
 
+Recent changes — since ``v0.5.3``
+---------------------------------
+
+* MDIWidget: the minimize and maximize buttons of a sub-window show a
+  "restore" icon while it is minimized or maximized.  Resizing it makes it
+  a normal sub-window again, with the standard icons.
+* MDIWidget: fixed restoring a minimized sub-window, which stayed small if
+  the mouse moved at all during the press on the button.
+* MDIWidget: minimized sub-windows no longer cover each other: each gets
+  the first free place along the bottom, continuing in another row above.
+  When one is restored, maximized or closed, the others close the gap.
+* MDIWidget: sub-windows added before the widget is shown are staggered,
+  instead of all being in the upper left corner.
+* MDIWidget: a maximized sub-window can no longer be dragged by its title
+  bar, which made it lose the geometry to go back to.
+
 Recent changes — since ``v0.5.0``
 ---------------------------------
 

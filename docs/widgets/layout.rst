@@ -710,7 +710,9 @@ Multiple Document Interface workspace with draggable, resizable sub-windows.
      - Bring sub-window to front / send to back within the
        workspace.
    * - ``toggle_minimize()`` / ``toggle_maximize()``
-     - Switch between normal and minimized / maximized states.
+     - Switch between normal and minimized / maximized states.  The
+       button shows a "restore" icon meanwhile.  Resizing a minimized
+       or maximized sub-window makes it a normal one again.
    * - ``toggle_shade()``
      - Roll up to just the title bar in place (only effective
        when ``shadeable`` was passed for this sub-window).
