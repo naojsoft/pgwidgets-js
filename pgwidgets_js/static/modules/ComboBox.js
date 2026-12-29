@@ -131,6 +131,11 @@ class ComboBox extends Widget {
         this.enable_callback('modified');
     }
 
+    /** @private */
+    _getFontElements() {
+        return [this._input, this._dropdown];
+    }
+
     /**
      * Rebuilds the dropdown list, optionally filtering by a string.
      * @param {string|null} [filter=null] - Filter text; null shows all items.
@@ -238,19 +243,31 @@ class ComboBox extends Widget {
             this._selectedIdx = 0;
             this._input.value = this._items[0];
         }
+        this._selectedIdx = this.get_index();
         this._autoSize();
     }
 
     /**
-     * Removes the first option matching the given text.
+     * Removes the first option matching the given text. If it is selected,
+     * the option that takes its place is selected instead (unless the
+     * combo box is editable: it keeps the text).
      * @param {string} text - The text of the option to remove.
      */
     delete_alpha(text) {
         let idx = this._items.indexOf(text);
-        if (idx !== -1) {
-            this._items.splice(idx, 1);
-            this._autoSize();
+        if (idx === -1) return;
+        let was_selected = (this.get_index() === idx);
+        this._items.splice(idx, 1);
+        if (was_selected && !this._editable) {
+            // select the option that takes its place
+            idx = Math.min(idx, this._items.length - 1);
+            this._input.value = (idx < 0) ? '' : this._items[idx];
         }
+        if (this._items.length === 0) {
+            this._indexExplicit = false;
+        }
+        this._selectedIdx = this.get_index();
+        this._autoSize();
     }
 
     /**

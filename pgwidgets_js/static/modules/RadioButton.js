@@ -5,7 +5,8 @@ import {Widget} from "./Widget.js";
 /**
  * A radio button widget with mutual exclusion within a group.
  * Only one radio button in a group can be selected at a time.
- * Fires the 'activated' callback with the state when selected.
+ * Fires the 'activated' callback with the state when the user selects it
+ * (true), or another one in its group (false).
  * @extends Widget
  */
 class RadioButton extends Widget {
@@ -59,21 +60,26 @@ class RadioButton extends Widget {
 
     _cb_redirect = (event) => {
         if (!this.state) {
-            this._select();
+            for (let rb of this._select()) {
+                rb.make_callback('activated', rb.state);
+            }
+            this.make_callback('activated', this.state);
         }
     }
 
     _select() {
         // deselect all others in the group
+        let deselected = [];
         for (let rb of this.group) {
             if (rb !== this && rb.state) {
                 rb.state = false;
                 rb._update_visual();
+                deselected.push(rb);
             }
         }
         this.state = true;
         this._update_visual();
-        this.make_callback('activated', this.state);
+        return deselected;
     }
 
     _update_visual() {
@@ -94,6 +100,7 @@ class RadioButton extends Widget {
 
     /**
      * Sets the selection state. If true, deselects all others in the group.
+     * Does not fire the callback.
      * @param {boolean} value - True to select, false to deselect.
      */
     set_state(value) {

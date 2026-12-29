@@ -32,8 +32,10 @@ class SpinBox extends Widget {
         this.minval = this.get_option(options, 'min', 0);
         this.maxval = this.get_option(options, 'max', 99);
         this.incrval = this.get_option(options, 'step', 1);
-        this.value = this.get_option(options, 'value', this.minval);
-        // Explicit decimal places for float display; null = derive from step.
+        this.value = this._clamp(
+            this.get_option(options, 'value', this.minval));
+        // Explicit decimal places for float display; null = derive from
+        // the step and the value.
         this._decimals = this.get_option(options, 'decimals', null);
 
         // inner container holds the input + buttons, right-aligned
@@ -87,8 +89,18 @@ class SpinBox extends Widget {
         this._display();
     }
 
+    /** @private */
+    _getFontElements() {
+        return [this.input];
+    }
+
     _clamp(val) {
         return Math.min(this.maxval, Math.max(this.minval, val));
+    }
+
+    /** @private */
+    _count_decimals(num) {
+        return (String(num).split('.')[1] || '').length;
     }
 
     _parse(str) {
@@ -104,11 +116,11 @@ class SpinBox extends Widget {
             if (this._decimals != null) {
                 decimals = this._decimals;
             } else {
-                // infer from step precision
-                decimals = 0;
-                let s = String(this.incrval);
-                if (s.indexOf('.') !== -1) {
-                    decimals = s.split('.')[1].length;
+                // infer from the precision of the step; if it is a whole
+                // number, show up to two decimals of the value
+                decimals = this._count_decimals(this.incrval);
+                if (decimals === 0) {
+                    decimals = Math.min(2, this._count_decimals(this.value));
                 }
             }
             this.input.value = this.value.toFixed(decimals);
@@ -119,7 +131,8 @@ class SpinBox extends Widget {
 
     _step(direction) {
         let newVal = this.value + direction * this.incrval;
-        newVal = this._clamp(newVal);
+        // (without the error of adding e.g. 0.1)
+        newVal = this._clamp(Number(newVal.toPrecision(15)));
         if (this.dtype === 'int') {
             newVal = Math.round(newVal);
         }
@@ -140,9 +153,13 @@ class SpinBox extends Widget {
         if (this.dtype === 'int') {
             parsed = Math.round(parsed);
         }
+        // NOTE: called for ENTER, and again when the input loses the focus
+        let changed = (parsed !== this.value);
         this.value = parsed;
         this._display();
-        this.make_callback('activated', this.value);
+        if (changed) {
+            this.make_callback('activated', this.value);
+        }
     }
 
     /**
@@ -175,7 +192,7 @@ class SpinBox extends Widget {
     set_limits(minval, maxval, incrval) {
         this.minval = minval;
         this.maxval = maxval;
-        if (incrval !== undefined) {
+        if (incrval !== undefined && incrval !== null) {
             this.incrval = incrval;
         }
         this.value = this._clamp(this.value);
@@ -184,7 +201,7 @@ class SpinBox extends Widget {
 
     /**
      * Set the number of decimal places shown when dtype is 'float'.
-     * Pass null to revert to deriving it from the step value.
+     * Pass null to revert to deriving it from the step and the value.
      * Has no effect when dtype is 'int'.
      * @param {number|null} num - Decimal places, or null for auto.
      */

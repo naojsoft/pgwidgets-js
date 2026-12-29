@@ -383,6 +383,16 @@ class Widget extends Callback {
     }
 
     /**
+     * Returns the elements inside of the widget that need the font to be
+     * set on them, too.
+     * @returns {HTMLElement[]}
+     * @private
+     */
+    _getFontElements() {
+        return [];
+    }
+
+    /**
      * Sets the font properties of the widget.
      * @param {string} font - CSS font family name.
      * @param {number|null} [size=null] - Font size in points, or null to leave unchanged.
@@ -390,15 +400,18 @@ class Widget extends Callback {
      * @param {string|null} [style=null] - Font style (e.g. 'italic', 'normal'), or null to leave unchanged.
      */
     set_font(font, size=null, weight=null, style=null) {
-        this.element.style.fontFamily = font;
-        if (size !== null) {
-            this.element.style.fontSize = size + 'pt';
-        }
-        if (weight !== null) {
-            this.element.style.fontWeight = weight;
-        }
-        if (style !== null) {
-            this.element.style.fontStyle = style;
+        // NOTE: input elements and buttons don't inherit the font
+        for (let elt of [this.element, ...this._getFontElements()]) {
+            elt.style.fontFamily = font;
+            if (size !== null) {
+                elt.style.fontSize = size + 'pt';
+            }
+            if (weight !== null) {
+                elt.style.fontWeight = weight;
+            }
+            if (style !== null) {
+                elt.style.fontStyle = style;
+            }
         }
     }
 

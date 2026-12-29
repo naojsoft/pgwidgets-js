@@ -45,7 +45,8 @@ class GridBox extends ContainerWidget {
     }
 
     /**
-     * Adds a widget at the specified grid position. Auto-expands the grid if needed.
+     * Adds a widget at the specified grid position, in place of the widget
+     * that is there (if any). Auto-expands the grid if needed.
      * @param {Widget} child - The widget to add.
      * @param {number} row - 0-based row index.
      * @param {number} col - 0-based column index.
@@ -59,6 +60,17 @@ class GridBox extends ContainerWidget {
             this.columns = col + 1;
         }
         this._update_grid();
+
+        if (this.cellMap.has(child)) {
+            // move it
+            this.remove(child);
+        }
+
+        // take the place of the widget that is in the cell
+        let old_child = this.get_widget_at_cell(row, col);
+        if (old_child !== null) {
+            this.remove(old_child);
+        }
 
         let elt = child.get_element();
         // CSS grid uses 1-based indices
@@ -170,9 +182,13 @@ class GridBox extends ContainerWidget {
 
     /**
      * Deletes a row and all its widgets, shifting rows below it up.
+     * Throws a RangeError if there is no such row.
      * @param {number} index - 0-based row index to delete.
      */
     delete_row(index) {
+        if (index < 0 || index >= this.rows) {
+            throw new RangeError(`no row ${index} in a grid of ${this.rows}`);
+        }
         // remove all widgets in the target row
         let toRemove = [];
         for (let [child, pos] of this.cellMap.entries()) {
@@ -232,9 +248,14 @@ class GridBox extends ContainerWidget {
 
     /**
      * Deletes a column and all its widgets, shifting columns to the right left.
+     * Throws a RangeError if there is no such column.
      * @param {number} index - 0-based column index to delete.
      */
     delete_column(index) {
+        if (index < 0 || index >= this.columns) {
+            throw new RangeError(
+                `no column ${index} in a grid of ${this.columns}`);
+        }
         // remove all widgets in the target column
         let toRemove = [];
         for (let [child, pos] of this.cellMap.entries()) {

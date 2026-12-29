@@ -47,6 +47,11 @@ class TextEntrySet extends TextEntry {
         });
     }
 
+    /** @private */
+    _getFontElements() {
+        return [this._input, this._button];
+    }
+
     /**
      * Sets the button label text.
      * @param {string} text - The button text.

@@ -19,6 +19,27 @@ Recent changes — since ``v0.5.3``
   :ref:`widget-toolbar`.
 * MDIWidget: a maximized sub-window can no longer be dragged by its title
   bar, which made it lose the geometry to go back to.
+* RadioButton: **behavior change** -- ``set_state()`` no longer fires
+  ``activated`` (as with the other widgets, only the user's changes do),
+  and when the user selects a button, the one that gets deselected fires
+  it, too, with the state ``false``.
+* SpinBox: ENTER no longer fires ``activated`` if the value is the same,
+  nor a second time when the input loses the focus.  Steps like 0.1 no
+  longer add up to values like 7.3999999999999995, and with a whole number
+  as the step, up to two decimals of the value are shown.
+* SpinBox and Dial: a value given in the options or (Dial) to
+  ``set_value()`` is kept within the limits.
+* ComboBox: deleting the selected item selects the one that takes its
+  place (unless the combo box is editable).
+* GridBox: a widget added to a cell takes the place of the one that is
+  there, instead of covering it.  Deleting a row or column that doesn't
+  exist raises a ``RangeError``, instead of making the grid smaller.
+* Box: ``insert_widget()`` with the index -1 appends, as in a TabWidget.
+* TextEntrySet, ComboBox and SpinBox: ``set_font()`` now changes the font
+  of the entry.
+* Image: keeps its proportions when there isn't enough space for it.
+* Dial: gets smaller in a box without enough space, instead of being cut
+  off.
 
 Recent changes — since ``v0.5.0``
 ---------------------------------

@@ -165,7 +165,7 @@ class Slider extends Widget {
     set_limits(minval, maxval, incrval) {
         this._input.min = minval;
         this._input.max = maxval;
-        if (incrval !== undefined) {
+        if (incrval !== undefined && incrval !== null) {
             this._input.step = incrval;
         }
         // clamp current value to new limits

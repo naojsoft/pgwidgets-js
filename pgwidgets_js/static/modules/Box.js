@@ -52,7 +52,7 @@ class Box extends ContainerWidget {
 
     /**
      * Inserts a child widget at the given index in the box layout.
-     * @param {number} index - 0-based position to insert at.
+     * @param {number} index - 0-based position to insert at (-1 appends).
      * @param {Widget} child - The widget to insert.
      * @param {number} [stretch=0] - Stretch factor (same as add_widget).
      */
@@ -61,7 +61,7 @@ class Box extends ContainerWidget {
         this._applyBoxChildSizing(child, stretch);
 
         // Insert into children array at the right position
-        if (index >= this.children.length) {
+        if (index < 0 || index >= this.children.length) {
             this.children.push(child);
             this.element.appendChild(elt);
         } else {

@@ -37,7 +37,7 @@ class Dial extends Widget {
         this.min = this.get_option(options, 'min', 0);
         this.max = this.get_option(options, 'max', 100);
         this.step = this.get_option(options, 'step', 1);
-        this.value = this.get_option(options, 'value', 50);
+        this.value = this._clamp(this.get_option(options, 'value', 50));
         this.track = this.get_option(options, 'track', false);
         this._showValue = this.get_option(options, 'show_value', false);
         this._showValuePosition = this.get_option(options, 'show_value_position', 'b');
@@ -119,7 +119,7 @@ class Dial extends Widget {
         this._svg.addEventListener('wheel', (e) => {
             e.preventDefault();
             let val = this.value + (e.deltaY < 0 ? this.step : -this.step);
-            val = Math.min(this.max, Math.max(this.min, val));
+            val = this._clamp(val);
             if (this.dtype === 'int') {
                 val = Math.round(val);
             }
@@ -394,8 +394,7 @@ class Dial extends Widget {
         let val = this.min + frac * (this.max - this.min);
 
         // snap to step
-        val = Math.round(val / this.step) * this.step;
-        val = Math.min(this.max, Math.max(this.min, val));
+        val = this._clamp(Math.round(val / this.step) * this.step);
 
         if (this.dtype === 'int') {
             val = Math.round(val);
@@ -434,11 +433,21 @@ class Dial extends Widget {
     }
 
     /**
-     * Sets the dial value.
+     * Returns the value within the limits, and without the error of
+     * calculating with e.g. 0.1.
+     * @private
+     */
+    _clamp(val) {
+        val = Number(val.toPrecision(15));
+        return Math.min(this.max, Math.max(this.min, val));
+    }
+
+    /**
+     * Sets the dial value, clamped to the configured limits.
      * @param {number} num - The value to set.
      */
     set_value(num) {
-        this.value = num;
+        this.value = this._clamp(num);
         this._updateVisual();
     }
 
@@ -471,10 +480,10 @@ class Dial extends Widget {
     set_limits(minval, maxval, incrval) {
         this.min = minval;
         this.max = maxval;
-        if (incrval !== undefined) {
+        if (incrval !== undefined && incrval !== null) {
             this.step = incrval;
         }
-        this.value = Math.min(this.max, Math.max(this.min, this.value));
+        this.value = this._clamp(this.value);
         this._buildTicks();
         this._updateVisual();
     }
