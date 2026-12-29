@@ -13,6 +13,23 @@
     isolation: isolate;
 }
 
+/* Fills the web page, whatever the geometry of the window is */
+.toplevel-widget.toplevel-fullscreen {
+    position: fixed !important;
+    left: 0 !important;
+    top: 0 !important;
+    width: 100% !important;
+    height: 100% !important;
+    margin: 0 !important;
+    border: none !important;
+    box-shadow: none !important;
+}
+
+.toplevel-fullscreen > .toplevel-title-bar,
+.toplevel-fullscreen > .toplevel-grip {
+    display: none !important;
+}
+
 /* Title bar */
 .toplevel-title-bar {
     background-color: #C3C3C3;

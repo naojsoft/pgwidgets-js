@@ -63,6 +63,8 @@ globalThis.requestAnimationFrame = () => 0;
 const assert = (await import('node:assert')).default;
 const load = async (name) => (
     await import(`../pgwidgets_js/static/modules/${name}.js`))[name];
+const { TopLevel } = await import(
+    '../pgwidgets_js/static/modules/TopLevel.js');
 const [RadioButton, SpinBox, Dial, ComboBox, TextEntrySet, HBox, GridBox,
        Label] = await Promise.all(
     ['RadioButton', 'SpinBox', 'Dial', 'ComboBox', 'TextEntrySet', 'HBox',
@@ -194,6 +196,24 @@ const [RadioButton, SpinBox, Dial, ComboBox, TextEntrySet, HBox, GridBox,
     grid.delete_row(0);
     assert.deepEqual(grid.children, [b]);
     assert.equal(grid.get_widget_at_cell(0, 1), b);
+}
+
+// --- fullscreen keeps the geometry of the window
+{
+    const w = new TopLevel({ title: 'test' });
+    const style = w.element.style;
+    const has = () => w.element.classList.contains('toplevel-fullscreen');
+    const log = [];
+    w.add_callback('window-state', (_, state) => log.push(state));
+    w.set_position(30, 40);
+    const before = [style.left, style.top, style.width, style.height];
+    w.set_window_state('fullscreen');
+    assert.ok(has());
+    w.set_window_state('normal');
+    assert.ok(!has());
+    assert.deepEqual([style.left, style.top, style.width, style.height],
+                     before);
+    assert.deepEqual(log, ['fullscreen', 'normal']);
 }
 
 console.log('all passed');

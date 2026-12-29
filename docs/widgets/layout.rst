@@ -61,7 +61,8 @@ it, in addition to whatever else the press does there.
      - Switch the named state on or off.
    * - ``set_window_state(state)`` / ``get_window_state()``
      - Canonical state setter / getter.  States are ``"normal"``,
-       ``"shaded"``, ``"minimized"``, ``"maximized"``.
+       ``"shaded"``, ``"minimized"``, ``"maximized"`` and
+       ``"fullscreen"``, which fills the web page, without a title bar.
 
 **Callbacks:**
 

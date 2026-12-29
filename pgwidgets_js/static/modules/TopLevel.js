@@ -506,7 +506,8 @@ class TopLevel extends ContainerWidget {
         this.element.style.zIndex = min - 1;
     }
 
-    // -- Window state (normal | shaded | minimized | maximized) --
+    // -- Window state (normal | shaded | minimized | maximized |
+    //    fullscreen) --
 
     /** @returns {string} Current window state. */
     get_window_state() {
@@ -517,7 +518,9 @@ class TopLevel extends ContainerWidget {
      * Switch to the named state.  Use 'normal' to restore.  This is
      * the canonical entry point for state changes — the toggle_*
      * methods just route through this.
-     * @param {string} state - 'normal' | 'shaded' | 'minimized' | 'maximized'.
+     * 'fullscreen' fills the web page, without a title bar.
+     * @param {string} state - 'normal' | 'shaded' | 'minimized' | 'maximized'
+     *   | 'fullscreen'.
      */
     set_window_state(state) {
         if (state === this._winState) return;
@@ -585,12 +588,19 @@ class TopLevel extends ContainerWidget {
             TopLevel._layoutMinimized();
         } else if (state === 'maximized') {
             this._restoreRect();
+        } else if (state === 'fullscreen') {
+            this.element.classList.remove('toplevel-fullscreen');
         }
     }
 
     /** @private Apply the new state. */
     _enterState(state) {
         if (state === 'normal') return;
+        if (state === 'fullscreen') {
+            // (done by the style sheet, so the geometry is kept)
+            this.element.classList.add('toplevel-fullscreen');
+            return;
+        }
         // Snapshot the current geometry as the "normal" rect.
         this._saveRect();
         if (state === 'shaded') {

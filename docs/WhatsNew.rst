@@ -38,6 +38,9 @@ Recent changes — since ``v0.5.3``
 * TextEntrySet, ComboBox and SpinBox: ``set_font()`` now changes the font
   of the entry.
 * Image: keeps its proportions when there isn't enough space for it.
+* TopLevel: new window state ``"fullscreen"`` for ``set_window_state()``, that
+  fills the web page, without a title bar.
+* MDIWidget: the background is a darker gray, so the sub-windows stand out.
 * Dial: gets smaller in a box without enough space, instead of being cut
   off.
 
