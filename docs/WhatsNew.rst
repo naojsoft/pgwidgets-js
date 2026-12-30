@@ -50,6 +50,7 @@ Recent changes — since ``v0.5.3``
 * Expander: ``set_collapsed()`` works if ``collapsible`` is ``false`` (it
   raised an error), and ``toggled`` is also available without a remote
   interface.
+* TextEntry and TextEntrySet: new method ``set_editable()``.
 
 Recent changes — since ``v0.5.0``
 ---------------------------------

@@ -74,6 +74,8 @@ Single-line text input with optional line history.
      - Return current text.
    * - ``clear()``
      - Clear the text field.
+   * - ``set_editable(tf)``
+     - Set whether the user can change the text.
    * - ``set_length(numchars)``
      - Set display width in characters.
 
@@ -121,6 +123,8 @@ Text entry with a submit button.
      - Return current text.
    * - ``clear()``
      - Clear the text field.
+   * - ``set_editable(tf)``
+     - Set whether the user can change the text.
    * - ``set_length(numchars)``
      - Set display width in characters.
 

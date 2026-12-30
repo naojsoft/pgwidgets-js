@@ -71,6 +71,8 @@ globalThis.requestAnimationFrame = () => 0;
 const assert = (await import('node:assert')).default;
 const load = async (name) => (
     await import(`../pgwidgets_js/static/modules/${name}.js`))[name];
+const { TextEntry } = await import(
+    '../pgwidgets_js/static/modules/TextEntry.js');
 const { Expander } = await import('../pgwidgets_js/static/modules/Expander.js');
 const { TopLevel } = await import(
     '../pgwidgets_js/static/modules/TopLevel.js');
@@ -240,6 +242,19 @@ for (const collapsible of [true, false]) {
     assert.deepEqual([style.left, style.top, style.width, style.height],
                      before);
     assert.deepEqual(log, ['fullscreen', 'normal']);
+}
+
+// --- the text of an entry can be made read-only and editable again
+for (const cls of [TextEntry, TextEntrySet]) {
+    const w = new cls('abc', { editable: false });
+    const input = w._input;
+    assert.equal(input.readOnly, true);
+    w.set_editable(true);
+    assert.equal(input.readOnly, false);
+    w.set_editable(false);
+    assert.equal(input.readOnly, true);
+    w.set_text('def');      // (only the user can't change it)
+    assert.equal(w.get_text(), 'def');
 }
 
 console.log('all passed');

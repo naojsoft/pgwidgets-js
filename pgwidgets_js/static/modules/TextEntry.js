@@ -135,6 +135,14 @@ class TextEntry extends Widget {
     }
 
     /**
+     * Sets whether the user can change the text.
+     * @param {boolean} tf - If false, the text can only be read.
+     */
+    set_editable(tf) {
+        this._input.readOnly = !tf;
+    }
+
+    /**
      * Sets the visible width of the input in character units.
      * Disables auto-sizing.
      * @param {number} numchars - Number of characters to show.
