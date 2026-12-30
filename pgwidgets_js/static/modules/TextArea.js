@@ -121,6 +121,16 @@ class TextArea extends Widget {
         this._syncScrollbars();
     }
 
+    /** @private */
+    _getFontElements() {
+        return [this._textarea];
+    }
+
+    set_font(font, size=null, weight=null, style=null) {
+        super.set_font(font, size, weight, style);
+        this._syncScrollbars();
+    }
+
     set_editable(tf) {
         this._textarea.readOnly = !tf;
     }

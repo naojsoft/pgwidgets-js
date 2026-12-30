@@ -173,6 +173,12 @@ const [RadioButton, SpinBox, Dial, ComboBox, TextEntrySet, HBox, GridBox,
     w.set_font('Courier', 16);
     assert.equal(w._input.style.fontFamily, 'Courier');
     assert.equal(w._input.style.fontSize, '16pt');
+
+    const TextArea = await load('TextArea');
+    const t = new TextArea('hello');
+    t.set_font('Courier', 16);
+    assert.equal(t._textarea.style.fontFamily, 'Courier');
+    assert.equal(t._textarea.style.fontSize, '16pt');
 }
 
 // --- boxes

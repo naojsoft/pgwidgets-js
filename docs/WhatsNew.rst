@@ -40,7 +40,7 @@ Recent changes — since ``v0.5.3``
   exist raises a ``RangeError``, instead of making the grid smaller.
 * Box: ``insert_widget()`` with the index -1 appends, as in a TabWidget.
 * TextEntrySet, ComboBox and SpinBox: ``set_font()`` now changes the font
-  of the entry.
+  of the entry; TextArea: it also changes the size, and not just the family.
 * Image: keeps its proportions when there isn't enough space for it.
 * TopLevel: new window state ``"fullscreen"`` for ``set_window_state()``, that
   fills the web page, without a title bar.
