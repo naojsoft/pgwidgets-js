@@ -418,4 +418,24 @@ for (const cls of [TextEntry, TextEntrySet]) {
     assert.equal(w.get_text(), 'def');
 }
 
+// --- the title of a frame
+{
+    const Frame = await load('Frame');
+    const w = new Frame({ title: null });
+    assert.equal(w.element.childNodes.length, 1);
+    w.set_font('serif', 20);
+    w.set_title('abc');
+    const legend = w.element.childNodes[0];
+    assert.equal(legend.style.fontSize, '20pt');
+    assert.equal(w.element.style.fontSize, undefined);
+    legend.offsetWidth = 100;
+    w.set_title_pos(0.5);
+    assert.equal(legend.style.marginLeft,
+                 'max(0px, 0.5 * (100% - 100px))');
+    assert.throws(() => w.set_title_pos(1.5), RangeError);
+    w.set_title(null);
+    assert.equal(w.get_text(), '');
+    assert.equal(w.element.childNodes.length, 1);
+}
+
 console.log('all passed');

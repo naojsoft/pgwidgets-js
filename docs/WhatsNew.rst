@@ -73,6 +73,10 @@ Recent changes — since ``v0.5.3``
   the dial or on the knob (``show_value_position`` ``'t'`` and ``'k'``), and
   ``set_value_position()`` changes the position.  The text gets larger with
   the dial, and uses the font of ``set_font()``.
+* Frame: the new option ``title_pos`` (or ``set_title_pos()``) says where the
+  title is in the top line, from 0 (at the left) to 1 (at the right).  A null
+  or empty title removes it, leaving an unbroken line, and ``set_font()``
+  sets the font of the title, instead of that of the contents.
 
 Recent changes — since ``v0.5.0``
 ---------------------------------

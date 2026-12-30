@@ -169,10 +169,11 @@ WIDGETS = {
         # remove*).  get_children() returns a 0- or 1-element list.
         "base": "container",
         "args": [],
-        "options": ["title"],
+        "options": ["title", "title_pos"],
         "methods": {
             "set_widget": ["child"],
             "set_title": ["text"],
+            "set_title_pos": ["pos"],
             "set_text": ["text"],
             "get_text": [],
         },
