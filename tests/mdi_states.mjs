@@ -279,4 +279,55 @@ for (const button of ['minimizeButton', 'maximizeButton']) {
     assert.deepEqual(geometry(s), [10, 30, 300, 200]);
 }
 
+// --- by the content widget; only the user's changes fire the callback ---
+{
+    const [mdi, [s, other]] = make(2);
+    const child = s.get_child();
+    const log = [];
+    mdi.add_callback('window-state', (_, c, state) => log.push([c, state]));
+    const state = () => mdi.get_child_state(child);
+    assert.equal(state(), 'normal');
+    mdi.set_child_state(child, 'maximized');
+    assert.equal(state(), 'maximized');
+    assert.deepEqual(geometry(s), [0, 0, AREA[0] - 5, AREA[1] - 5]);
+    mdi.set_child_state(child, 'minimized');
+    assert.equal(state(), 'minimized');
+    assert.ok(!isShown(s));
+    mdi.set_child_state(child, 'normal');
+    assert.equal(state(), 'normal');
+    assert.deepEqual(geometry(s), [10, 30, 300, 200]);
+    mdi.tile_windows();
+    assert.equal(state(), 'normal');
+    assert.deepEqual(log, []);
+
+    click(s, s.maximizeButton);
+    click(s, s.minimizeButton);
+    click(s, s.minimizeButton);
+    grip(s, 'se')(10, 10);      // (it is normal already)
+    click(s, s.maximizeButton);
+    grip(s, 'se')(10, 10);
+    assert.deepEqual(log.map(([c]) => c === child), Array(5).fill(true));
+    assert.deepEqual(log.map(([, st]) => st), [
+        'maximized', 'minimized', 'normal', 'maximized', 'normal']);
+
+    mdi.lower_child(other.get_child());
+    assert.equal(mdi.get_index(), 0);
+    mdi.lower_child(child);
+    assert.equal(mdi.get_index(), 1);
+}
+
+// --- initial state ---
+{
+    const mdi = new MDIWidget();
+    [mdi._viewport.style.width, mdi._viewport.style.height] =
+        AREA.map((v) => v + 'px');
+    for (const state of ['maximized', 'minimized']) {
+        const s = mdi.add_widget(new Label('x'), {
+            x: 10, y: 30, width: 300, height: 200, state: state });
+        assert.equal(s.get_window_state(), state);
+        s.set_window_state('normal');
+        assert.deepEqual(geometry(s), [10, 30, 300, 200]);
+    }
+}
+
 console.log('all passed');

@@ -93,13 +93,15 @@ class MDISubWindow extends ContainerWidget {
         this.minimizeButton = document.createElement('div');
         this.minimizeButton.className = 'mdi-button';
         this.minimizeButton.innerHTML = ICONS.minimize;
-        this.minimizeButton.onclick = () => this.toggle_minimize();
+        this.minimizeButton.onclick = () => this._userDoes(
+            () => this.toggle_minimize());
 
         // maximize (or restore)
         this.maximizeButton = document.createElement('div');
         this.maximizeButton.className = 'mdi-button';
         this.maximizeButton.innerHTML = ICONS.maximize;
-        this.maximizeButton.onclick = () => this.toggle_maximize();
+        this.maximizeButton.onclick = () => this._userDoes(
+            () => this.toggle_maximize());
 
         // close: X
         this.closeButton = document.createElement('div');
@@ -284,6 +286,47 @@ class MDISubWindow extends ContainerWidget {
     }
 
     /**
+     * Returns the state of the window.
+     * @returns {string} 'normal' (also if it is tiled), 'minimized' or
+     *   'maximized'.
+     */
+    get_window_state() {
+        return this._hasOwnGeometry() ? 'normal' : this.get_state().state;
+    }
+
+    /**
+     * Minimizes, maximizes or restores the sub-window, and raises it.
+     * @param {string} state - 'normal', 'minimized' or 'maximized'.
+     */
+    set_window_state(state) {
+        const current = this.get_window_state();
+        if (state === current) return;
+        // (toggling the current state restores it)
+        const toggled = (state === 'normal') ? current : state;
+        if (toggled === 'minimized') {
+            this.toggle_minimize();
+        } else if (toggled === 'maximized') {
+            this.toggle_maximize();
+        }
+    }
+
+    /**
+     * Does something for the user: fires the 'window-state' callback of the
+     * MDIWidget if it changes the state.
+     * @param {function} func - Called without arguments.
+     * @private
+     */
+    _userDoes(func) {
+        const before = this.get_window_state();
+        func();
+        const state = this.get_window_state();
+        if (state !== before) {
+            this.mdi_widget.make_callback('window-state', this.get_child(),
+                                          state);
+        }
+    }
+
+    /**
      * Notes that the sub-window was moved, if it is minimized: it then stays
      * where it is, and the others close the gap.
      * @private
@@ -430,8 +473,10 @@ class MDISubWindow extends ContainerWidget {
 
             if (dx === 0 && dy === 0 && !this._hasOwnGeometry()) return;
             // a minimized or maximized window becomes a normal one
-            this._unshade();
-            this._setState('normal');
+            this._userDoes(() => {
+                this._unshade();
+                this._setState('normal');
+            });
 
             if (corner === 'se') {
                 element.style.width = Math.max(minW, startW + dx) + 'px';
@@ -505,10 +550,21 @@ class MDISubWindow extends ContainerWidget {
         this.raise_();
     }
 
-    /** Toggles the sub-window between maximized and normal states. */
-    toggle_maximize() {
+    /** @private Gives a maximized sub-window the size of the workspace. */
+    _fillWorkspace() {
         const workspace = this.mdi_widget._viewport;
         const pad = 5;
+        const style = this.element.style;
+        style.width = Math.max(
+            0, Math.floor(workspace.clientWidth - pad)) + 'px';
+        style.height = Math.max(
+            0, Math.floor(workspace.clientHeight - pad)) + 'px';
+        style.left = '0';
+        style.top = '0';
+    }
+
+    /** Toggles the sub-window between maximized and normal states. */
+    toggle_maximize() {
         const rec = this.get_state();
         if (rec.state === 'maximized') {
             this._restore();
@@ -518,11 +574,7 @@ class MDISubWindow extends ContainerWidget {
             if (this._hasOwnGeometry()) {
                 this.update_state(rec);
             }
-            let style = this.element.style;
-            style.width = Math.floor(workspace.clientWidth - pad) + 'px';
-            style.height = Math.floor(workspace.clientHeight - pad) + 'px';
-            style.left = '0';
-            style.top = '0';
+            this._fillWorkspace();
             this._setState('maximized');
             this.mdi_widget._updateWorkspaceSize();
         }
@@ -639,11 +691,11 @@ class MDISubWindow extends ContainerWidget {
         const rec = this.get_state();
         items.push({
             label: rec.state === 'minimized' ? 'Unminimize' : 'Minimize',
-            action: () => this.toggle_minimize(),
+            action: () => this._userDoes(() => this.toggle_minimize()),
         });
         items.push({
             label: rec.state === 'maximized' ? 'Unmaximize' : 'Maximize',
-            action: () => this.toggle_maximize(),
+            action: () => this._userDoes(() => this.toggle_maximize()),
         });
         if (this.mdi_widget.closable) {
             items.push(null);
@@ -685,6 +737,8 @@ class MDISubWindow extends ContainerWidget {
  * - 'page-close': fired when the user asks to close a sub-window (its
  *   close button, or Close in its menu).  The sub-window is not closed:
  *   the application closes it (close_child() or remove()) if it wants.
+ * - 'window-state': fired with the child and 'normal', 'minimized' or
+ *   'maximized' when the user changes the state of its sub-window.
  */
 class MDIWidget extends ContainerWidget {
 
@@ -754,13 +808,20 @@ class MDIWidget extends ContainerWidget {
 
         // observe viewport size changes
         this._resizeObserver = new ResizeObserver(() => {
-            // minimized sub-windows stay at the bottom
+            // maximized sub-windows still fill the area, and minimized ones
+            // stay at the bottom
+            for (let subwin of this.children) {
+                if (subwin.get_window_state() === 'maximized') {
+                    subwin._fillWorkspace();
+                }
+            }
             this._arrangeMinimized();
             this._updateWorkspaceSize();
         });
         this._resizeObserver.observe(this._viewport);
 
-        for (let name of ['page-switch', 'page-close', 'scrolled']) {
+        for (let name of ['page-switch', 'page-close', 'window-state',
+                          'scrolled']) {
             this.enable_callback(name);
         }
 
@@ -787,6 +848,8 @@ class MDIWidget extends ContainerWidget {
      * @param {string|null} [options.icon_url=null] - Title bar icon URL.
      * @param {number|null} [options.x=null] - Initial left position in pixels.
      * @param {number|null} [options.y=null] - Initial top position in pixels.
+     * @param {string} [options.state='normal'] - 'normal', 'minimized' or
+     *   'maximized'.
      * @returns {MDISubWindow} The created sub-window.
      */
     add_widget(child, options = { title: "", width: 300, height: 300, icon_url: null }) {
@@ -809,6 +872,7 @@ class MDIWidget extends ContainerWidget {
         }
 
         subwin.raise_();
+        subwin.set_window_state(this.get_option(options, 'state', 'normal'));
         this._updateWorkspaceSize();
         this.make_callback('child-added', child);
         return subwin;
@@ -1297,6 +1361,34 @@ class MDIWidget extends ContainerWidget {
         if (subwin !== null) {
             subwin.close();
         }
+    }
+
+    /**
+     * Lowers the sub-window of the given child below the others.  (To raise
+     * it, use set_index().)
+     * @param {Widget} child - The child widget to look up.
+     */
+    lower_child(child) {
+        this.get_subwin(child)?.lower();
+    }
+
+    /**
+     * Minimizes, maximizes or restores the sub-window of the given child.
+     * This doesn't fire 'window-state', which is for the user's changes.
+     * @param {Widget} child - The child widget to look up.
+     * @param {string} state - 'normal', 'minimized' or 'maximized'.
+     */
+    set_child_state(child, state) {
+        this.get_subwin(child)?.set_window_state(state);
+    }
+
+    /**
+     * Returns the state of the sub-window of the given child.
+     * @param {Widget} child - The child widget to look up.
+     * @returns {string} 'normal', 'minimized' or 'maximized'.
+     */
+    get_child_state(child) {
+        return this.get_subwin(child)?.get_window_state() ?? 'normal';
     }
 
 }

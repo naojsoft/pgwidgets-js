@@ -302,6 +302,9 @@ WIDGETS = {
             "get_child_size": ["child"],
             "get_child_position": ["child"],
             "close_child": ["child"],
+            "lower_child": ["child"],
+            "set_child_state": ["child", "state"],
+            "get_child_state": ["child"],
             "get_index": [],
             "set_index": ["index"],
             "index_of": ["child"],
@@ -310,7 +313,8 @@ WIDGETS = {
             "set_scroll_position": ["h_pct", "v_pct"],
             "get_scroll_position": [],
         },
-        "callbacks": [*CONTAINER_CALLBACKS, "page-switch", "page-close", "scrolled"],
+        "callbacks": [*CONTAINER_CALLBACKS, "page-switch", "page-close",
+                      "window-state", "scrolled"],
     },
 
     "MDISubWindow": {

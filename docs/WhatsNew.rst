@@ -55,6 +55,12 @@ Recent changes — since ``v0.5.3``
   ``get_window_state()`` are also available through the remote interface.
   A dialog that is maximized before it is shown gets its normal size, in
   the center, when it is restored.
+* MDIWidget: ``set_child_state()`` minimizes, maximizes or restores the
+  sub-window of a child, ``get_child_state()`` returns its state, and
+  ``lower_child()`` lowers it.  ``add_widget()`` takes a ``state`` option.
+  New callback ``window-state``, with the child and the state, when the user
+  changes it.  A maximized sub-window still fills the area when that is
+  resized.
 * Dial: can be turned with the keyboard, when it has the focus (arrow, page
   up, page down, home and end keys).  With the new option ``wrap`` (or
   ``set_wrap()``), a further step from one limit goes to the other one.
