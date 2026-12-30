@@ -94,11 +94,22 @@ class Dialog extends TopLevel {
      */
     _centerInViewport() {
         requestAnimationFrame(() => {
+            // e.g. maximized meanwhile: _restoreRect() calls us again
+            if (this.get_window_state() !== 'normal') return;
             let rect = this.element.getBoundingClientRect();
             let x = Math.max(0, (window.innerWidth - rect.width) / 2);
             let y = Math.max(0, (window.innerHeight - rect.height) / 2);
             this.set_position(x, y);
         });
+    }
+
+    /** @private */
+    _restoreRect() {
+        super._restoreRect();
+        if (this.element.style.left === '' && this.element.isConnected) {
+            // <-- it was never placed
+            this._centerInViewport();
+        }
     }
 
     /**
@@ -109,6 +120,12 @@ class Dialog extends TopLevel {
     raise_() {
         if (this._modal) return;
         super.raise_();
+    }
+
+    /** Lowers the dialog, unless it is modal: it stays above its overlay. */
+    lower() {
+        if (this._modal) return;
+        super.lower();
     }
 
     /** Hides the dialog, removing the modal overlay if present. */

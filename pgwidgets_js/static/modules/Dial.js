@@ -2,10 +2,21 @@
 
 import {Widget} from "./Widget.js";
 
+// number of steps taken by the page up and page down keys
+const PAGE_STEPS = 10;
+
+// keys that turn the dial, and the number of steps
+const STEP_KEYS = {
+    ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1,
+    PageUp: PAGE_STEPS, PageDown: -PAGE_STEPS,
+};
+
 /**
  * A rotary dial (knob) widget for selecting numeric values.
  * Supports integer and float data types, optional continuous tracking,
  * and configurable limits. Fires 'activated' callback with the current value.
+ * It can be turned by dragging, with the mouse wheel or, when it has the
+ * focus, with the arrow, page up, page down, home and end keys.
  * @extends Widget
  */
 class Dial extends Widget {
@@ -23,6 +34,8 @@ class Dial extends Widget {
      * @param {boolean} [options.show_value=false] - Whether to display the current value.
      * @param {string} [options.show_value_position='b'] - Position of the value label:
      *   'b' (bottom), 'ur' (upper right), 'ul' (upper left), 'lr' (lower right), 'll' (lower left).
+     * @param {boolean} [options.wrap=false] - If true, a further step (with the wheel or a key)
+     *   from one limit goes to the other one.
      * @param {HTMLElement} [options.element=null] - Optional pre-existing DOM element to use.
      */
     constructor(options = {}) {
@@ -42,6 +55,7 @@ class Dial extends Widget {
         this._showValue = this.get_option(options, 'show_value', false);
         this._showValuePosition = this.get_option(options, 'show_value_position', 'b');
         this._decimals = this.get_option(options, 'decimals', null);
+        this._wrap = this.get_option(options, 'wrap', false);
 
         // angle range: 210 to 510 (300 degree sweep, clockwise from lower-left
         // through top to lower-right, gap at bottom)
@@ -118,15 +132,10 @@ class Dial extends Widget {
         this._svg.addEventListener('mousedown', this._onMouseDown);
         this._svg.addEventListener('wheel', (e) => {
             e.preventDefault();
-            let val = this.value + (e.deltaY < 0 ? this.step : -this.step);
-            val = this._clamp(val);
-            if (this.dtype === 'int') {
-                val = Math.round(val);
-            }
-            this.value = val;
-            this._updateVisual();
-            this.make_callback('activated', this.get_value());
+            if (e.deltaY !== 0) this._turn(e.deltaY < 0 ? 1 : -1);
         });
+        this.element.tabIndex = 0;
+        this.element.addEventListener('keydown', this._onKeyDown);
 
         this.enable_callback('activated');
         this._updateVisual();
@@ -402,9 +411,57 @@ class Dial extends Widget {
         return val;
     }
 
+    /**
+     * Turns the dial by a number of steps, for the user.  A step that would
+     * pass a limit stops there; from a limit, a further step in the same
+     * direction goes to the other one, if wrap is set.
+     * @param {number} num - Number of steps, negative to decrease the value.
+     * @private
+     */
+    _turn(num) {
+        let [first, last] = (num >= 0) ? [this.min, this.max]
+                                       : [this.max, this.min];
+        this._userSet((this._wrap && this.value === last)
+                      ? first : this.value + num * this.step);
+    }
+
+    /**
+     * Sets the value for the user: fires the callback if it changes.
+     * @private
+     */
+    _userSet(val) {
+        val = this._clamp(val);
+        if (this.dtype === 'int') {
+            val = Math.round(val);
+        }
+        if (val === this.value) return;
+        this.value = val;
+        this._updateVisual();
+        this.make_callback('activated', this.get_value());
+    }
+
+    /** @private */
+    _onKeyDown = (e) => {
+        if (!this._enabled || e.ctrlKey || e.altKey || e.metaKey) return;
+        if (Object.hasOwn(STEP_KEYS, e.key)) {
+            this._turn(STEP_KEYS[e.key]);
+        } else if (e.key === 'Home') {
+            this._userSet(this.min);
+        } else if (e.key === 'End') {
+            this._userSet(this.max);
+        } else {
+            return;
+        }
+        // (or else the page scrolls)
+        e.preventDefault();
+        e.stopPropagation();
+    }
+
     /** @private */
     _onMouseDown = (e) => {
+        // (this also keeps the browser from giving us the focus)
         e.preventDefault();
+        this.element.focus({preventScroll: true});
         this.value = this._eventToValue(e);
         this._updateVisual();
         if (this.track) {
@@ -469,6 +526,15 @@ class Dial extends Widget {
      */
     set_tracking(track) {
         this.track = track;
+    }
+
+    /**
+     * Sets whether a further step (with the wheel or a key) from one limit
+     * goes to the other one.
+     * @param {boolean} tf - If true, wrap around.
+     */
+    set_wrap(tf) {
+        this._wrap = tf;
     }
 
     /**

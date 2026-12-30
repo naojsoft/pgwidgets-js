@@ -51,7 +51,14 @@ Recent changes — since ``v0.5.3``
   raised an error), and ``toggled`` is also available without a remote
   interface.
 * TextEntry and TextEntrySet: new method ``set_editable()``.
-* Dialog: ``raise_()`` is also available through the remote interface.
+* Dialog: ``raise_()``, ``lower()``, ``set_window_state()`` and
+  ``get_window_state()`` are also available through the remote interface.
+  A dialog that is maximized before it is shown gets its normal size, in
+  the center, when it is restored.
+* Dial: can be turned with the keyboard, when it has the focus (arrow, page
+  up, page down, home and end keys).  With the new option ``wrap`` (or
+  ``set_wrap()``), a further step from one limit goes to the other one.
+  The mouse wheel no longer fires ``activated`` if the value is the same.
 
 Recent changes — since ``v0.5.0``
 ---------------------------------

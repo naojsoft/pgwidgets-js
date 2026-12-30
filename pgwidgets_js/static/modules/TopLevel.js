@@ -553,11 +553,13 @@ class TopLevel extends ContainerWidget {
     /** @private Save the current normal-state geometry for later restore. */
     _saveRect() {
         let s = this.element.style;
+        // (0 if it isn't shown yet: then it gets its natural size)
+        let size = (px) => (px > 0 ? px + 'px' : '');
         this._savedRect = {
             left:   s.left   || '',
             top:    s.top    || '',
-            width:  s.width  || (this.element.offsetWidth + 'px'),
-            height: s.height || (this.element.offsetHeight + 'px'),
+            width:  s.width  || size(this.element.offsetWidth),
+            height: s.height || size(this.element.offsetHeight),
         };
     }
 

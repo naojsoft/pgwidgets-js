@@ -5,6 +5,15 @@
     overflow: hidden;
 }
 
+.dial-widget:focus {
+    outline: none;
+}
+
+.dial-widget:focus .dial-knob {
+    stroke: #4a90d9;
+    stroke-width: 2.5;
+}
+
 /* in a box, get smaller rather than be cut off */
 .dial-widget.box-child {
     flex-shrink: 1 !important;

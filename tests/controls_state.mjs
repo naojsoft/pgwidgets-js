@@ -142,6 +142,44 @@ const [RadioButton, SpinBox, Dial, ComboBox, TextEntrySet, HBox, GridBox,
     assert.equal(w.get_value(), 20);
     w.set_value(-5);
     assert.equal(w.get_value(), 0);
+
+    // turned by the user
+    const log = [];
+    w.add_callback('activated', (_, val) => log.push(val));
+    const key = (name, props = {}) => {
+        w.element.fire('keydown', { key: name, ...props });
+        return log.splice(0);
+    };
+    const wheel = (deltaY) => {
+        w._svg.fire('wheel', { deltaY });
+        return log.splice(0);
+    };
+    assert.deepEqual(key('ArrowUp'), [1]);
+    assert.deepEqual(key('ArrowRight'), [2]);
+    assert.deepEqual(key('PageUp'), [12]);
+    assert.deepEqual(key('PageUp'), [20]);
+    assert.deepEqual(key('ArrowUp'), []);       // no wrap
+    assert.deepEqual(wheel(-1), []);
+    assert.deepEqual(wheel(1), [19]);
+    assert.deepEqual(wheel(0), []);
+    assert.deepEqual(key('Home'), [0]);
+    assert.deepEqual(key('ArrowDown'), []);
+    w.set_wrap(true);
+    assert.deepEqual(key('ArrowDown'), [20]);
+    assert.deepEqual(wheel(-1), [0]);
+    assert.deepEqual(key('End'), [20]);
+    assert.deepEqual(key('ArrowLeft'), [19]);
+    assert.deepEqual(key('PageDown'), [9]);
+    assert.deepEqual(key('PageDown'), [0]);
+    assert.deepEqual(key('x'), []);
+    assert.deepEqual(key('ArrowUp', { ctrlKey: true }), []);
+    w.set_enabled(false);
+    assert.deepEqual(key('ArrowUp'), []);
+
+    const f = new Dial({ dtype: 'float', max: 1, step: 0.1, value: 0,
+                         wrap: true });
+    for (let i = 0; i < 3; i++) f.element.fire('keydown', { key: 'ArrowUp' });
+    assert.equal(f.get_value(), 0.3);
 }
 
 // --- ComboBox
@@ -248,6 +286,19 @@ for (const collapsible of [true, false]) {
     assert.deepEqual([style.left, style.top, style.width, style.height],
                      before);
     assert.deepEqual(log, ['fullscreen', 'normal']);
+}
+
+// --- a dialog can be maximized, also before it is shown
+{
+    const Dialog = await load('Dialog');
+    const w = new Dialog('test', []);
+    const style = w.element.style;
+    globalThis.innerWidth = 800;
+    globalThis.innerHeight = 600;
+    w.set_window_state('maximized');
+    assert.deepEqual([style.width, style.height], ['800px', '600px']);
+    w.set_window_state('normal');
+    assert.deepEqual([style.width, style.height], ['', '']);
 }
 
 // --- the text of an entry can be made read-only and editable again

@@ -387,9 +387,13 @@ WIDGETS = {
             "set_modal": ["tf"],
             # inherited from TopLevel on the JS side (Dialog extends TopLevel)
             "raise_": [],
+            "lower": [],
             "set_title": ["title"],
+            "set_window_state": ["state"],
+            "get_window_state": [],
         },
-        "callbacks": [*CONTAINER_CALLBACKS, "activated", "move", "close"],
+        "callbacks": [*CONTAINER_CALLBACKS, "activated", "move", "close",
+                      "window-state"],
     },
 
     "ColorWidget": {
@@ -717,13 +721,14 @@ WIDGETS = {
         "base": "widget",
         "args": [],
         "options": ["track", "dtype", "min", "max", "step", "value",
-                    "show_value", "show_value_position", "decimals"],
+                    "show_value", "show_value_position", "decimals", "wrap"],
         "methods": {
             "set_value": ["num"],
             "get_value": [],
             "set_limits": ["minval", "maxval", "incrval"],
             "set_tracking": ["track"],
             "set_decimals": ["num"],
+            "set_wrap": ["tf"],
             "set_knob_diameter": ["len_px"],
             "set_icon": ["url", "size"],
         },
