@@ -725,7 +725,8 @@ WIDGETS = {
         "base": "widget",
         "args": [],
         "options": ["track", "dtype", "min", "max", "step", "value",
-                    "show_value", "show_value_position", "decimals", "wrap"],
+                    "show_value", "show_value_position", "decimals", "wrap",
+                    "marks", "marks_only"],
         "methods": {
             "set_value": ["num"],
             "get_value": [],
@@ -733,6 +734,8 @@ WIDGETS = {
             "set_tracking": ["track"],
             "set_decimals": ["num"],
             "set_wrap": ["tf"],
+            "set_marks": ["marks"],
+            "set_value_position": ["pos"],
             "set_knob_diameter": ["len_px"],
             "set_icon": ["url", "size"],
         },

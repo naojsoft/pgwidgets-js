@@ -182,6 +182,110 @@ const [RadioButton, SpinBox, Dial, ComboBox, TextEntrySet, HBox, GridBox,
     assert.equal(f.get_value(), 0.3);
 }
 
+// --- Dial: turned with the mouse
+{
+    const w = new Dial({ value: 0, step: 5 });
+    w._svg.getBoundingClientRect = () => (
+        { left: 0, top: 0, width: 200, height: 200 });
+    const log = [];
+    w.add_callback('activated', (_, val) => log.push(val));
+    // the mouse at a part of the range
+    const at = (frac) => {
+        const rad = w._angleOf(frac);
+        return { clientX: 100 + 50 * Math.sin(rad),
+                 clientY: 100 - 50 * Math.cos(rad), preventDefault() {} };
+    };
+    w.element.focus = () => {};
+    const drag = (...fracs) => {
+        w._svg.fire('mousedown', at(fracs[0]));
+        for (const frac of fracs.slice(1)) w._onMouseMove(at(frac));
+        const before = log.length;
+        w._onMouseUp(at(fracs.at(-1)));
+        return [log.splice(0), before];
+    };
+    assert.deepEqual(drag(0.21, 0.52), [[50], 0]);
+    assert.deepEqual(drag(0.51), [[], 0]);      // no change
+    w.set_tracking(true);
+    assert.deepEqual(drag(0.21, 0.22, 0.52), [[20, 50], 2]);
+    w.set_tracking(false);
+    // the steps are from the minimum, but the maximum can be reached
+    w.set_limits(5, 28, 10);
+    assert.deepEqual(drag(0.4), [[15], 0]);
+    assert.deepEqual(drag(0.99), [[28], 0]);
+
+    // all the way around
+    w.set_limits(0, 360, 1);
+    w.set_wrap(true);
+    assert.deepEqual(drag(0.25), [[90], 0]);
+    assert.deepEqual([90, 180].map((v) => {
+        const e = at(v / 360);
+        return [Math.round(e.clientX), Math.round(e.clientY)];
+    }), [[50, 100], [100, 50]]);
+}
+
+// --- Dial: marks, and where the value is shown
+{
+    const w = new Dial({ value: 0, max: 5, show_value: true,
+                         show_value_position: 'k',
+                         marks: [[0, 'U'], [1, 'B'], 2, [5, 'I'], [9, 'x']] });
+    const labels = () => w._ticks.childNodes.filter(
+        (n) => n.tagName === 'TEXT').map((n) => n.textContent);
+    assert.deepEqual(labels(), ['U', 'B', '2', 'I']);
+    assert.equal(w._valueText.textContent, '0');
+    assert.ok(w._scale < 1);
+    w.set_value(3);
+    assert.equal(w.get_value(), 3);
+    w.set_marks(null);
+    assert.deepEqual(labels(), []);
+    assert.equal(w._ticks.childNodes.length, 6);
+    assert.equal(w._scale, 1);
+    for (const [pos, over, corner] of [
+        ['none', false, false], ['top', true, false], ['knob', true, false],
+        ['bottom', true, false], ['ur', false, true]]) {
+        w.set_value_position(pos);
+        assert.equal(w._valueText.style.display !== 'none', over);
+        assert.equal(w._valueLabel.style.display !== 'none', corner);
+    }
+
+    const m = new Dial({ value: 0, max: 8, marks_only: true,
+                         marks: [[1, 'U'], [2, 'B'], [6, 'V']] });
+    const log = [];
+    m.add_callback('activated', (_, val) => log.push(val));
+    const key = (name) => m.element.fire('keydown', { key: name });
+    assert.equal(m.get_value(), 1);
+    assert.equal(m._valueText.textContent, 'U');
+    for (const name of ['ArrowUp', 'ArrowUp', 'ArrowUp', 'Home', 'End']) {
+        key(name);
+    }
+    assert.deepEqual(log.splice(0), [2, 6, 1, 6]);
+    m.set_wrap(true);
+    key('ArrowUp');
+    assert.deepEqual(log.splice(0), [1]);
+    m.set_value(5);
+    assert.equal(m.get_value(), 6);
+    assert.equal(m._nearestStop([1, 2, 6], 8, 8), 0);
+    assert.equal(m._nearestStop([1, 2, 6], 8), 2);
+
+    // the text grows with the dial, up to a limit, but never gets smaller
+    // than normal
+    const pixels = (side) => {
+        m._svg.clientWidth = m._svg.clientHeight = side;
+        m._layout();
+        return [m._knobFontSize, m._fontSize].map(
+            (size) => Math.round(size * side) / 100);
+    };
+    assert.deepEqual([50, 120, 240, 2000].map(pixels),
+                     [[11, 11], [11, 11], [22, 17.6], [27.5, 22]]);
+    // a long value has to fit
+    w._svg.clientWidth = w._svg.clientHeight = 200;
+    w.set_value_position('knob');
+    const size = () => parseFloat(w._valueText.style.fontSize);
+    w._layout();
+    const normal = size();
+    w.set_decimals(6);
+    assert.ok(size() < normal);
+}
+
 // --- ComboBox
 {
     const w = new ComboBox();

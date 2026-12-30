@@ -11,6 +11,42 @@ const STEP_KEYS = {
     PageUp: PAGE_STEPS, PageDown: -PAGE_STEPS,
 };
 
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+// NOTE: these are for a dial with a size of 100
+const KNOB_RADIUS = 39;
+const MAX_KNOB_RADIUS = 41;
+// free space below the knob, between the ends of the scale
+const SCALE_GAP = 8.5;
+
+// up to this size, in pixels, the text has its normal size
+const NORMAL_SIZE = 120;
+// size of the text in pixels, if it can't be found from the style
+const DEFAULT_FONT_SIZE = 11;
+// estimates of the size of text, for a font size of 1
+const CHAR_WIDTH = 0.6;
+const LINE_HEIGHT = 1.2;
+
+// most spaces between the ticks
+const MAX_TICKS = 50;
+
+// where the value can be shown: over the dial, or in a corner of the widget
+const SVG_POSITIONS = { t: 't', top: 't', k: 'k', knob: 'k',
+                        b: 'b', bottom: 'b' };
+const CORNER_POSITIONS = {
+    ul: ['top', 'left'], ur: ['top', 'right'],
+    ll: ['bottom', 'left'], lr: ['bottom', 'right'],
+};
+
+/** Creates an SVG element with the given attributes. */
+const svgElement = (tag, attrs = {}) => {
+    const elt = document.createElementNS(SVG_NS, tag);
+    for (const [name, value] of Object.entries(attrs)) {
+        elt.setAttribute(name, value);
+    }
+    return elt;
+};
+
 /**
  * A rotary dial (knob) widget for selecting numeric values.
  * Supports integer and float data types, optional continuous tracking,
@@ -33,9 +69,13 @@ class Dial extends Widget {
      * @param {number} [options.value=50] - Initial value.
      * @param {boolean} [options.show_value=false] - Whether to display the current value.
      * @param {string} [options.show_value_position='b'] - Position of the value label:
-     *   'b' (bottom), 'ur' (upper right), 'ul' (upper left), 'lr' (lower right), 'll' (lower left).
+     *   'b' (below the knob), 't' (above the dial), 'k' (on the knob), 'ur' (upper right),
+     *   'ul' (upper left), 'lr' (lower right), 'll' (lower left).
      * @param {boolean} [options.wrap=false] - If true, a further step (with the wheel or a key)
-     *   from one limit goes to the other one.
+     *   from one limit goes to the other one, and the dial goes all the way around.
+     * @param {Array} [options.marks=[]] - Values to mark around the dial (see set_marks()).
+     * @param {boolean} [options.marks_only=false] - If true, the dial only goes to the values
+     *   in marks, and shows their labels.
      * @param {HTMLElement} [options.element=null] - Optional pre-existing DOM element to use.
      */
     constructor(options = {}) {
@@ -50,84 +90,97 @@ class Dial extends Widget {
         this.min = this.get_option(options, 'min', 0);
         this.max = this.get_option(options, 'max', 100);
         this.step = this.get_option(options, 'step', 1);
+        this._wrap = this.get_option(options, 'wrap', false);
+        this._marksOnly = this.get_option(options, 'marks_only', false);
+        this._marks = this._parseMarks(this.get_option(options, 'marks', []));
         this.value = this._clamp(this.get_option(options, 'value', 50));
         this.track = this.get_option(options, 'track', false);
         this._showValue = this.get_option(options, 'show_value', false);
         this._showValuePosition = this.get_option(options, 'show_value_position', 'b');
         this._decimals = this.get_option(options, 'decimals', null);
-        this._wrap = this.get_option(options, 'wrap', false);
 
-        // angle range: 210 to 510 (300 degree sweep, clockwise from lower-left
-        // through top to lower-right, gap at bottom)
-        this._startAngle = 210;
-        this._endAngle = 510;
+        // the value that a drag was last known to have
+        this._dragValue = null;
 
         // build the knob SVG
-        this._svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-        this._svg.setAttribute('viewBox', '0 0 100 100');
+        this._svg = svgElement('svg', { viewBox: '0 0 100 100' });
         this._svg.classList.add('dial-svg');
+        this._defs = svgElement('defs');
+        this._svg.appendChild(this._defs);
+        const gradient = (name, stops, attrs) => {
+            const id = `dial-${name}-${this.wid}`;
+            const elt = svgElement(
+                name === 'shadow' ? 'radialGradient' : 'linearGradient',
+                { id, ...attrs });
+            for (const [offset, color, opacity] of stops) {
+                elt.appendChild(svgElement('stop', {
+                    offset, 'stop-color': color, 'stop-opacity': opacity }));
+            }
+            this._defs.appendChild(elt);
+            return `url(#${id})`;
+        };
+        const down = { x1: 0, y1: 0, x2: 0, y2: 1 };
 
-        // track arc (background)
-        this._trackArc = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-        this._trackArc.classList.add('dial-track');
-        this._svg.appendChild(this._trackArc);
+        // the dial, which is made smaller if there are labels around it
+        this._dial = svgElement('g');
+        this._svg.appendChild(this._dial);
 
-        // value arc (filled portion)
-        this._valueArc = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-        this._valueArc.classList.add('dial-value-arc');
-        this._svg.appendChild(this._valueArc);
+        this._ticks = svgElement('g');
+        this._ticks.classList.add('dial-ticks');
+        this._dial.appendChild(this._ticks);
 
         // knob radius in viewBox units
-        this._knobR = 35;
+        this._knobR = KNOB_RADIUS;
 
         // clip path to keep any knob icon inside the knob circle
-        this._defs = document.createElementNS('http://www.w3.org/2000/svg', 'defs');
-        this._clipPath = document.createElementNS('http://www.w3.org/2000/svg', 'clipPath');
         this._clipId = 'dial-clip-' + this.wid;
-        this._clipPath.setAttribute('id', this._clipId);
-        this._clipCircle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
-        this._clipCircle.setAttribute('cx', '50');
-        this._clipCircle.setAttribute('cy', '50');
-        this._clipCircle.setAttribute('r', this._knobR);
+        this._clipPath = svgElement('clipPath', { id: this._clipId });
+        this._clipCircle = svgElement('circle', { cx: 50, cy: 50 });
         this._clipPath.appendChild(this._clipCircle);
         this._defs.appendChild(this._clipPath);
-        this._svg.appendChild(this._defs);
 
-        // knob circle
-        this._knob = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
-        this._knob.setAttribute('cx', '50');
-        this._knob.setAttribute('cy', '50');
-        this._knob.setAttribute('r', this._knobR);
+        // knob: a shadow, the knob and a lighter edge
+        this._shadow = svgElement('circle', { cx: 50, cy: 51.5,
+            fill: gradient('shadow', [[0.86, '#000', 0.35], [1, '#000', 0]]) });
+        this._dial.appendChild(this._shadow);
+        this._knob = svgElement('circle', { cx: 50, cy: 50,
+            fill: gradient('knob', [[0, '#fcfcfc', 1], [1, '#d4d4d4', 1]],
+                           down) });
         this._knob.classList.add('dial-knob');
-        this._svg.appendChild(this._knob);
+        this._dial.appendChild(this._knob);
+        this._edge = svgElement('circle', { cx: 50, cy: 50, fill: 'none',
+            'stroke-width': 1.2,
+            stroke: gradient('edge', [[0, '#fff', 1], [1, '#fff', 0.25]],
+                             down) });
+        this._dial.appendChild(this._edge);
 
         // optional icon image displayed inside the knob
         this._knobIcon = null;
         this._knobIconUrl = null;
         this._knobIconSize = null;
 
-        // indicator line
-        this._indicator = document.createElementNS('http://www.w3.org/2000/svg', 'line');
-        this._indicator.setAttribute('x1', '50');
-        this._indicator.setAttribute('y1', '50');
+        // pointer: a dent in the knob, with a notch from there to the edge
+        this._notch = svgElement('line');
+        this._notch.classList.add('dial-notch');
+        this._dial.appendChild(this._notch);
+        this._indicator = svgElement('circle', { r: 6,
+            fill: gradient('indicator', [[0, '#adadad', 1], [1, '#ebebeb', 1]],
+                           down) });
         this._indicator.classList.add('dial-indicator');
-        this._svg.appendChild(this._indicator);
+        this._dial.appendChild(this._indicator);
 
-        // tick marks
-        this._ticks = document.createElementNS('http://www.w3.org/2000/svg', 'g');
-        this._ticks.classList.add('dial-ticks');
-        this._svg.appendChild(this._ticks);
-        this._buildTicks();
+        // the value, over the dial or in a corner
+        this._valueText = svgElement('text', { x: 50 });
+        this._valueText.classList.add('dial-text');
+        this._valueText.classList.add('dial-value-text');
+        this._svg.appendChild(this._valueText);
 
         this.element.appendChild(this._svg);
 
         // value label
         this._valueLabel = document.createElement('span');
         this._valueLabel.className = 'dial-value';
-        if (this._showValue) {
-            this.element.appendChild(this._valueLabel);
-            this._applyValuePosition();
-        }
+        this.element.appendChild(this._valueLabel);
 
         this._svg.addEventListener('mousedown', this._onMouseDown);
         this._svg.addEventListener('wheel', (e) => {
@@ -138,55 +191,148 @@ class Dial extends Widget {
         this.element.addEventListener('keydown', this._onKeyDown);
 
         this.enable_callback('activated');
-        this._updateVisual();
+        this._layout();
+        // the size of the text depends on that of the dial
+        this._resizeObserver = new ResizeObserver(() => {
+            if (this._getSide() !== this._side) this._layout();
+        });
+        this._resizeObserver.observe(this.element);
     }
 
     /**
-     * Positions the value label according to _showValuePosition.
+     * Gives all of the marks a label.
+     * @returns {Array} [value, label] pairs.
      * @private
      */
-    _applyValuePosition() {
-        if (this._showValuePosition === 'b') {
-            // Place label below the dial, pulled up into the arc gap
-            this.element.style.flexDirection = 'column';
-            this._valueLabel.style.position = '';
-            this._valueLabel.style.textAlign = 'center';
-            this._valueLabel.style.marginTop = '-12%';
-            this._valueLabel.style.top = '';
-            this._valueLabel.style.bottom = '';
-            this._valueLabel.style.left = '';
-            this._valueLabel.style.right = '';
-            return;
+    _parseMarks(marks) {
+        return (marks ?? []).map((mark) => {
+            const [value, label] = Array.isArray(mark) ? mark
+                : [mark, Number(mark.toPrecision(10))];
+            return [value, String(label)];
+        });
+    }
+
+    /**
+     * The marks that are within the limits.
+     * @private
+     */
+    _visibleMarks() {
+        return this._marks.filter(
+            ([value]) => value >= this.min && value <= this.max);
+    }
+
+    /**
+     * The only values that the dial goes to, sorted; empty for all steps.
+     * @private
+     */
+    _stops() {
+        if (!this._marksOnly) return [];
+        return this._visibleMarks().map(([value]) => value)
+            .sort((a, b) => a - b);
+    }
+
+    /**
+     * Returns the index of the stop that is closest to a value.
+     * @param {number[]} stops - The result of _stops(), not empty.
+     * @param {number} value - The value.
+     * @param {number|null} [span=null] - The size of the range, if its ends
+     *   are the same place on the dial.
+     * @private
+     */
+    _nearestStop(stops, value, span = null) {
+        const dist = stops.map((stop) => {
+            const d = Math.abs(stop - value);
+            return span === null ? d : Math.min(d, Math.abs(span - d));
+        });
+        return dist.indexOf(Math.min(...dist));
+    }
+
+    /**
+     * Returns the size of the SVG in pixels (that before it is laid out is
+     * a guess).
+     * @private
+     */
+    _getSide() {
+        return Math.min(this._svg.clientWidth || 100,
+                        this._svg.clientHeight || 100);
+    }
+
+    /**
+     * Chooses the sizes of the text, in viewBox units.  It grows with the
+     * dial, but not as much, and doesn't get smaller than normal.
+     * @private
+     */
+    _setFontSizes() {
+        this._side = this._getSide();
+        const base = (0.8 * parseFloat(getComputedStyle(this.element).fontSize)
+                      || DEFAULT_FONT_SIZE) * 100 / this._side;
+        const ratio = Math.max(1, this._side / NORMAL_SIZE);
+        // on the knob, and around the dial (which takes room from the knob)
+        this._knobFontSize = base * Math.min(2.5, ratio);
+        this._fontSize = base * Math.min(2, 1 + 0.6 * (ratio - 1));
+    }
+
+    /** Sets the font of the value and the labels. */
+    set_font(font, size = null, weight = null, style = null) {
+        super.set_font(font, size, weight, style);
+        this._layout();
+    }
+
+    /**
+     * Lays out the dial, with room for the labels and the value around it.
+     * @private
+     */
+    _layout() {
+        // clockwise from the top: from lower-left to lower-right, with a gap
+        // at the bottom, or all the way around
+        [this._startAngle, this._endAngle] = this._wrap ? [180, 540]
+                                                        : [210, 510];
+        this._setFontSizes();
+        const textHeight = this._fontSize * LINE_HEIGHT;
+        const pos = this._showValue ? this._showValuePosition : null;
+        const svgPos = SVG_POSITIONS[pos];
+        const marks = this._visibleMarks();
+        // (an estimate of the width of the labels)
+        const labelWidth = Math.max(0, ...marks.map(([, l]) => l.length)) *
+              this._fontSize * CHAR_WIDTH;
+        const marginX = marks.length > 0 ? labelWidth + 3 : 0;
+        const marginY = marks.length > 0 ? textHeight : 0;
+        const top = svgPos === 't' ? textHeight : 0;
+        let bottom = 0;
+        if (svgPos === 'b') {
+            bottom = this._wrap ? textHeight
+                : Math.max(0, textHeight - SCALE_GAP - marginY);
         }
-        // Corner positions: overlay the label on the dial
-        this.element.style.flexDirection = '';
-        this.element.style.position = 'relative';
-        this._valueLabel.style.position = 'absolute';
-        this._valueLabel.style.textAlign = '';
-        // reset all corners
-        this._valueLabel.style.top = '';
-        this._valueLabel.style.bottom = '';
-        this._valueLabel.style.left = '';
-        this._valueLabel.style.right = '';
-        switch (this._showValuePosition) {
-            case 'ul':
-                this._valueLabel.style.top = '2px';
-                this._valueLabel.style.left = '2px';
-                break;
-            case 'll':
-                this._valueLabel.style.bottom = '2px';
-                this._valueLabel.style.left = '2px';
-                break;
-            case 'lr':
-                this._valueLabel.style.bottom = '2px';
-                this._valueLabel.style.right = '2px';
-                break;
-            case 'ur':
-            default:
-                this._valueLabel.style.top = '2px';
-                this._valueLabel.style.right = '2px';
-                break;
+        const size = Math.max(10, Math.min(
+            100 - 2 * marginX, 100 - top - bottom - 2 * marginY));
+        this._scale = size / 100;
+        this._centerY = top + (100 - top - bottom) / 2;
+        this._dial.setAttribute('transform',
+            `translate(50 ${this._centerY}) scale(${this._scale}) ` +
+            `translate(-50 -50)`);
+
+        // the value
+        this._valueText.style.display = svgPos ? '' : 'none';
+        this._valueText.classList[svgPos === 'k' ? 'add' : 'remove'](
+            'dial-on-knob');
+        let y = this._centerY;
+        if (svgPos === 't') {
+            y = textHeight / 2;
+        } else if (svgPos === 'b') {
+            y += (this._wrap ? size / 2 + marginY
+                             : size / 2 * (1 - 2 * SCALE_GAP / 100)) +
+                textHeight / 2;
         }
+        this._valueText.setAttribute('y', y);
+        const corner = CORNER_POSITIONS[pos];
+        const style = this._valueLabel.style;
+        style.display = corner ? '' : 'none';
+        for (const side of ['top', 'bottom', 'left', 'right']) {
+            style[side] = corner?.includes(side) ? '2px' : '';
+        }
+
+        this._buildTicks(marks, labelWidth);
+        this._updateVisual();
     }
 
     /**
@@ -194,65 +340,97 @@ class Dial extends Widget {
      * @private
      */
     _updateValueLabel() {
-        if (this._showValue) {
-            let val = this.get_value();
-            if (this._decimals != null) {
-                this._valueLabel.textContent = val.toFixed(this._decimals);
-            } else if (this.dtype === 'float') {
-                let decimals = 0;
-                let s = String(this.step);
-                if (s.indexOf('.') !== -1) {
-                    decimals = s.split('.')[1].length;
-                }
-                this._valueLabel.textContent = val.toFixed(decimals);
-            } else {
-                this._valueLabel.textContent = val;
-            }
+        const val = this.get_value();
+        let text = null;
+        if (this._marksOnly) {
+            text = this._marks.find(([value]) => value === val)?.[1] ?? null;
         }
+        if (text === null) {
+            let decimals = this._decimals;
+            if (decimals == null) {
+                // as many as the steps have
+                const count = (num) =>
+                    (String(num).split('.')[1] ?? '').length;
+                decimals = this.dtype === 'float' ?
+                    Math.min(6, Math.max(count(this.min), count(this.step))) : 0;
+            }
+            text = val.toFixed(decimals);
+        }
+        this._valueText.textContent = text;
+        let size = this._fontSize;
+        if (SVG_POSITIONS[this._showValuePosition] === 'k') {
+            // smaller if the pointer would touch it
+            const width = text.length * CHAR_WIDTH * this._knobFontSize;
+            size = this._knobFontSize * Math.max(0.55, Math.min(
+                1, 42 * this._scale / Math.max(width, 1)));
+        }
+        this._valueText.style.fontSize = size + 'px';
+        this._valueLabel.textContent = text;
     }
 
     /**
-     * Builds tick marks around the dial arc.
+     * Returns the ticks for a dial without marks: one for every 1, 2, 5, 10,
+     * 20... steps, so that there aren't too many.
+     * @returns {Array} [part of the range, whether it is a longer one] pairs.
      * @private
      */
-    _buildTicks() {
-        while (this._ticks.firstChild) {
-            this._ticks.removeChild(this._ticks.firstChild);
+    _chooseTicks() {
+        const range = this.max - this.min;
+        if (!(range > 0)) return [];
+        const num = this.step > 0 ? range / this.step : 100;
+        let scale = 1;
+        while (num / scale > MAX_TICKS) {
+            scale *= String(scale).startsWith('2') ? 2.5 : 2;
         }
-        const numTicks = 11;
-        for (let i = 0; i < numTicks; i++) {
-            let frac = i / (numTicks - 1);
-            let angle = this._startAngle + frac * (this._endAngle - this._startAngle);
-            let rad = angle * Math.PI / 180;
-            let cx = 50, cy = 50, r1 = 40, r2 = 45;
-            let tick = document.createElementNS('http://www.w3.org/2000/svg', 'line');
-            tick.setAttribute('x1', cx + r1 * Math.sin(rad));
-            tick.setAttribute('y1', cy - r1 * Math.cos(rad));
-            tick.setAttribute('x2', cx + r2 * Math.sin(rad));
-            tick.setAttribute('y2', cy - r2 * Math.cos(rad));
+        const count = Math.floor(num / scale + 1e-6) + 1;
+        return Array.from({ length: count }, (_, i) => (
+            [i * scale / num, i % 5 === 0]));
+    }
+
+    /**
+     * Returns the angle for a part of the range, in radians clockwise from
+     * the top.
+     * @private
+     */
+    _angleOf(frac) {
+        return (this._startAngle +
+                frac * (this._endAngle - this._startAngle)) * Math.PI / 180;
+    }
+
+    /**
+     * Builds the ticks around the dial, and the labels of the marks.
+     * @private
+     */
+    _buildTicks(marks, labelWidth) {
+        while (this._ticks.childNodes.length > 0) {
+            this._ticks.removeChild(this._ticks.childNodes[0]);
+        }
+        const range = (this.max - this.min) || 1;
+        const ticks = marks.length === 0 ? this._chooseTicks()
+            : marks.map(([value, label]) => (
+                [(value - this.min) / range, true, label]));
+        for (const [frac, isLong, label] of ticks) {
+            const rad = this._angleOf(frac);
+            const [c, s] = [Math.sin(rad), -Math.cos(rad)];
+            const end = isLong ? 49.5 : 46;
+            const tick = svgElement('line', {
+                x1: 50 + 42.5 * c, y1: 50 + 42.5 * s,
+                x2: 50 + end * c, y2: 50 + end * s });
             tick.classList.add('dial-tick');
             this._ticks.appendChild(tick);
+            if (label === undefined) continue;
+            // (its size doesn't depend on that of the dial)
+            const width = label.length * CHAR_WIDTH * this._fontSize /
+                  this._scale;
+            const text = svgElement('text', {
+                x: 50 + (51 + width / 2) * c,
+                y: 50 + (51 + this._fontSize * LINE_HEIGHT /
+                         this._scale / 2) * s });
+            text.style.fontSize = this._fontSize / this._scale + 'px';
+            text.classList.add('dial-text');
+            text.textContent = label;
+            this._ticks.appendChild(text);
         }
-    }
-
-    /**
-     * Computes an SVG arc path between two angles at a given radius.
-     * @param {number} startAngle - Start angle in degrees (0 = top).
-     * @param {number} endAngle - End angle in degrees.
-     * @param {number} radius - Arc radius.
-     * @returns {string} SVG path d attribute.
-     * @private
-     */
-    _arcPath(startAngle, endAngle, radius) {
-        const cx = 50, cy = 50;
-        const startRad = startAngle * Math.PI / 180;
-        const endRad = endAngle * Math.PI / 180;
-        const x1 = cx + radius * Math.sin(startRad);
-        const y1 = cy - radius * Math.cos(startRad);
-        const x2 = cx + radius * Math.sin(endRad);
-        const y2 = cy - radius * Math.cos(endRad);
-        const largeArc = (endAngle - startAngle) > 180 ? 1 : 0;
-        return `M ${x1} ${y1} A ${radius} ${radius} 0 ${largeArc} 1 ${x2} ${y2}`;
     }
 
     /**
@@ -260,40 +438,39 @@ class Dial extends Widget {
      * @private
      */
     _updateVisual() {
-        let frac = (this.value - this.min) / (this.max - this.min);
+        let frac = (this.value - this.min) / ((this.max - this.min) || 1);
         frac = Math.max(0, Math.min(1, frac));
-        let angle = this._startAngle + frac * (this._endAngle - this._startAngle);
-        let rad = angle * Math.PI / 180;
+        const rad = this._angleOf(frac);
+        const angle = rad * 180 / Math.PI;
 
-        // keep knob circle and clip in sync with current radius
+        // keep the parts of the knob in sync with the current radius
         this._knob.setAttribute('r', this._knobR);
+        this._edge.setAttribute('r', Math.max(0, this._knobR - 1.4));
+        this._shadow.setAttribute('r', this._knobR + 3);
         this._clipCircle.setAttribute('r', this._knobR);
 
-        // When a knob icon is set, it replaces the default knob circle and
+        // When a knob icon is set, it replaces the default knob and
         // indicator — the icon itself rotates with the value and the user
         // is expected to draw their own pointer mark into the image.
-        let hasIcon = !!this._knobIcon;
-        this._knob.style.display = hasIcon ? 'none' : '';
-        this._indicator.style.display = hasIcon ? 'none' : '';
-
-        // update indicator line (stay inside the knob)
-        let indLen = Math.max(0, this._knobR - 3);
-        let ix = 50 + indLen * Math.sin(rad);
-        let iy = 50 - indLen * Math.cos(rad);
-        this._indicator.setAttribute('x2', ix);
-        this._indicator.setAttribute('y2', iy);
-
-        // update track arc (full range)
-        this._trackArc.setAttribute('d',
-            this._arcPath(this._startAngle, this._endAngle, 43));
-
-        // update value arc
-        if (frac > 0.001) {
-            this._valueArc.setAttribute('d',
-                this._arcPath(this._startAngle, angle, 43));
-        } else {
-            this._valueArc.setAttribute('d', '');
+        const display = this._knobIcon ? 'none' : '';
+        for (const elt of [this._knob, this._edge, this._shadow,
+                           this._notch, this._indicator]) {
+            elt.style.display = display;
         }
+
+        // update indicator (stay inside the knob)
+        const at = (dist) => {
+            dist *= this._knobR / KNOB_RADIUS;
+            return [50 + dist * Math.sin(rad), 50 - dist * Math.cos(rad)];
+        };
+        const [cx, cy] = at(28);
+        this._indicator.setAttribute('cx', cx);
+        this._indicator.setAttribute('cy', cy);
+        const [[x1, y1], [x2, y2]] = [at(33), at(KNOB_RADIUS)];
+        for (const [name, val] of Object.entries({ x1, y1, x2, y2 })) {
+            this._notch.setAttribute(name, val);
+        }
+        this._indicator.setAttribute('r', this._knobR * 6 / KNOB_RADIUS);
 
         // update knob icon, if any — rotate with the dial value. The icon's
         // natural (unrotated) orientation corresponds to the middle of the
@@ -316,7 +493,7 @@ class Dial extends Widget {
 
     /**
      * Converts a pixel length to viewBox units using the current SVG size.
-     * The SVG viewBox is fixed at 100x100.
+     * The SVG viewBox is fixed at 100x100, and the dial may be scaled in it.
      * @param {number} px - Length in pixels.
      * @returns {number} Length in viewBox units.
      * @private
@@ -325,7 +502,7 @@ class Dial extends Widget {
         let rect = this._svg.getBoundingClientRect();
         let side = Math.min(rect.width, rect.height);
         if (!side) return px;  // fallback: treat as viewBox units
-        return px * 100 / side;
+        return px * 100 / side / this._scale;
     }
 
     /**
@@ -334,8 +511,8 @@ class Dial extends Widget {
      */
     set_knob_diameter(len_px) {
         let vb = this._pxToVb(len_px);
-        // clamp so the knob stays inside the arc (radius 43)
-        this._knobR = Math.max(1, Math.min(42, vb / 2));
+        // clamp so the knob stays inside the ticks
+        this._knobR = Math.max(1, Math.min(MAX_KNOB_RADIUS, vb / 2));
         this._updateVisual();
     }
 
@@ -349,7 +526,7 @@ class Dial extends Widget {
     set_icon(url, size) {
         if (url == null) {
             if (this._knobIcon) {
-                this._svg.removeChild(this._knobIcon);
+                this._dial.removeChild(this._knobIcon);
                 this._knobIcon = null;
             }
             this._knobIconUrl = null;
@@ -366,7 +543,7 @@ class Dial extends Widget {
             this._knobIcon.setAttribute('clip-path', 'url(#' + this._clipId + ')');
             this._knobIcon.classList.add('dial-knob-icon');
             // Insert above knob but below indicator
-            this._svg.insertBefore(this._knobIcon, this._indicator);
+            this._dial.insertBefore(this._knobIcon, this._notch);
         }
         this._knobIcon.setAttributeNS(
             'http://www.w3.org/1999/xlink', 'href', url);
@@ -383,7 +560,8 @@ class Dial extends Widget {
     _eventToValue(e) {
         let rect = this._svg.getBoundingClientRect();
         let cx = rect.left + rect.width / 2;
-        let cy = rect.top + rect.height / 2;
+        let cy = rect.top + rect.height / 2 +
+            (this._centerY - 50) * Math.min(rect.width, rect.height) / 100;
         let dx = e.clientX - cx;
         let dy = e.clientY - cy;
         // angle in degrees, 0 = top, clockwise positive
@@ -402,13 +580,19 @@ class Dial extends Widget {
         let frac = (angle - this._startAngle) / (this._endAngle - this._startAngle);
         let val = this.min + frac * (this.max - this.min);
 
-        // snap to step
-        val = this._clamp(Math.round(val / this.step) * this.step);
-
-        if (this.dtype === 'int') {
-            val = Math.round(val);
+        const stops = this._stops();
+        if (stops.length > 0) {
+            return stops[this._nearestStop(
+                stops, val, this._wrap ? this.max - this.min : null)];
         }
-        return val;
+        // snap to a number of steps from the minimum, or to the maximum
+        if (this.step > 0) {
+            const snapped = this._clamp(this.min + this.step *
+                Math.round((val - this.min) / this.step));
+            val = this.max - val < Math.abs(snapped - val) ? this.max
+                                                           : snapped;
+        }
+        return this.dtype === 'int' ? Math.round(val) : val;
     }
 
     /**
@@ -419,6 +603,15 @@ class Dial extends Widget {
      * @private
      */
     _turn(num) {
+        const stops = this._stops();
+        if (stops.length > 0) {
+            const idx = this._nearestStop(stops, this.value);
+            const [from, to] = (num >= 0) ? [0, stops.length - 1]
+                                          : [stops.length - 1, 0];
+            this._userSet(stops[(this._wrap && idx === to) ? from :
+                Math.min(stops.length - 1, Math.max(0, idx + num))]);
+            return;
+        }
         let [first, last] = (num >= 0) ? [this.min, this.max]
                                        : [this.max, this.min];
         this._userSet((this._wrap && this.value === last)
@@ -446,9 +639,9 @@ class Dial extends Widget {
         if (Object.hasOwn(STEP_KEYS, e.key)) {
             this._turn(STEP_KEYS[e.key]);
         } else if (e.key === 'Home') {
-            this._userSet(this.min);
+            this._userSet(this._stops()[0] ?? this.min);
         } else if (e.key === 'End') {
-            this._userSet(this.max);
+            this._userSet(this._stops().at(-1) ?? this.max);
         } else {
             return;
         }
@@ -462,39 +655,50 @@ class Dial extends Widget {
         // (this also keeps the browser from giving us the focus)
         e.preventDefault();
         this.element.focus({preventScroll: true});
-        this.value = this._eventToValue(e);
-        this._updateVisual();
-        if (this.track) {
-            this.make_callback('activated', this.get_value());
-        }
+        this._dragValue = this.get_value();
+        this._drag(e, this.track);
         document.addEventListener('mousemove', this._onMouseMove);
         document.addEventListener('mouseup', this._onMouseUp);
     }
 
     /** @private */
     _onMouseMove = (e) => {
-        this.value = this._eventToValue(e);
-        this._updateVisual();
-        if (this.track) {
-            this.make_callback('activated', this.get_value());
-        }
+        this._drag(e, this.track);
     }
 
     /** @private */
     _onMouseUp = (e) => {
         document.removeEventListener('mousemove', this._onMouseMove);
         document.removeEventListener('mouseup', this._onMouseUp);
-        this.value = this._eventToValue(e);
-        this._updateVisual();
-        this.make_callback('activated', this.get_value());
+        this._drag(e, true);
     }
 
     /**
-     * Returns the value within the limits, and without the error of
-     * calculating with e.g. 0.1.
+     * Turns the dial to the mouse.
+     * @param {MouseEvent} e - The mouse event.
+     * @param {boolean} report - If true, fire the callback for a value that
+     *   it wasn't fired for yet.
+     * @private
+     */
+    _drag(e, report) {
+        this.value = this._eventToValue(e);
+        this._updateVisual();
+        const val = this.get_value();
+        if (report && val !== this._dragValue) {
+            this._dragValue = val;
+            this.make_callback('activated', val);
+        }
+    }
+
+    /**
+     * Returns the value within the limits (or that of the closest mark, if
+     * the dial only goes to those), and without the error of calculating
+     * with e.g. 0.1.
      * @private
      */
     _clamp(val) {
+        const stops = this._stops();
+        if (stops.length > 0) return stops[this._nearestStop(stops, val)];
         val = Number(val.toPrecision(15));
         return Math.min(this.max, Math.max(this.min, val));
     }
@@ -530,11 +734,35 @@ class Dial extends Widget {
 
     /**
      * Sets whether a further step (with the wheel or a key) from one limit
-     * goes to the other one.
+     * goes to the other one.  The dial then goes all the way around, with the
+     * limits at the bottom.
      * @param {boolean} tf - If true, wrap around.
      */
     set_wrap(tf) {
         this._wrap = tf;
+        this._layout();
+    }
+
+    /**
+     * Marks values around the dial, instead of the plain ticks.
+     * @param {Array|null} marks - Values, or [value, label] pairs; null for
+     *   plain ticks.  Those outside of the limits are not shown.
+     */
+    set_marks(marks) {
+        this._marks = this._parseMarks(marks);
+        this.value = this._clamp(this.value);
+        this._layout();
+    }
+
+    /**
+     * Sets where the value is shown.
+     * @param {string|null} pos - A position as for the show_value_position
+     *   option (or 'top', 'knob', 'bottom'); 'none' or null to not show it.
+     */
+    set_value_position(pos) {
+        this._showValue = pos != null && pos !== 'none';
+        if (this._showValue) this._showValuePosition = pos;
+        this._layout();
     }
 
     /**
@@ -550,8 +778,7 @@ class Dial extends Widget {
             this.step = incrval;
         }
         this.value = this._clamp(this.value);
-        this._buildTicks();
-        this._updateVisual();
+        this._layout();
     }
 
     /**

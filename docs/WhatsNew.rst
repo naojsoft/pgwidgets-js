@@ -64,7 +64,15 @@ Recent changes — since ``v0.5.3``
 * Dial: can be turned with the keyboard, when it has the focus (arrow, page
   up, page down, home and end keys).  With the new option ``wrap`` (or
   ``set_wrap()``), a further step from one limit goes to the other one.
-  The mouse wheel no longer fires ``activated`` if the value is the same.
+  The dial then goes all the way around.  The mouse wheel no longer fires
+  ``activated`` if the value is the same, and neither does dragging.
+* Dial: is drawn with a shaded knob, and with ticks that depend on the
+  limits and the step (the arc for the value is gone).  Values can be marked
+  around it with the new option ``marks`` (or ``set_marks()``); with
+  ``marks_only`` it only goes to those.  The value can also be shown above
+  the dial or on the knob (``show_value_position`` ``'t'`` and ``'k'``), and
+  ``set_value_position()`` changes the position.  The text gets larger with
+  the dial, and uses the font of ``set_font()``.
 
 Recent changes — since ``v0.5.0``
 ---------------------------------
