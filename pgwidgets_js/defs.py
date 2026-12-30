@@ -386,6 +386,7 @@ WIDGETS = {
             "popup": ["x", "y"],
             "set_modal": ["tf"],
             # inherited from TopLevel on the JS side (Dialog extends TopLevel)
+            "raise_": [],
             "set_title": ["title"],
         },
         "callbacks": [*CONTAINER_CALLBACKS, "activated", "move", "close"],

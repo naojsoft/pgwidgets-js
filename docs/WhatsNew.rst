@@ -51,6 +51,7 @@ Recent changes — since ``v0.5.3``
   raised an error), and ``toggled`` is also available without a remote
   interface.
 * TextEntry and TextEntrySet: new method ``set_editable()``.
+* Dialog: ``raise_()`` is also available through the remote interface.
 
 Recent changes — since ``v0.5.0``
 ---------------------------------
