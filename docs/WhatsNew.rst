@@ -19,6 +19,10 @@ Recent changes — since ``v0.5.3``
   :ref:`widget-toolbar`.
 * MDIWidget: a maximized sub-window can no longer be dragged by its title
   bar, which made it lose the geometry to go back to.
+* TreeView, TableView: **behavior change** -- ``selected`` is no longer fired
+  if the program deselects something (e.g. ``update_tree()`` or
+  ``delete_tree()`` removing a selected item), and ``cell_edited`` is no
+  longer fired by a cut or paste that leaves the value the same.
 * RadioButton: **behavior change** -- ``set_state()`` no longer fires
   ``activated`` (as with the other widgets, only the user's changes do),
   and when the user selects a button, the one that gets deselected fires

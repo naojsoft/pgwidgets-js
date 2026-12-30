@@ -77,6 +77,20 @@ function sel(t) {
     t.select_all(false);
     eq('select_all(false) clears', sel(t), []);
 
+    // --- changes by the program don't fire 'selected' ---------------------
+    for (let [what, change] of Object.entries({
+        'update_tree()': t => t.update_tree({NGC: {N1275: {name: 'N1275'}}}),
+        'delete_tree()': t => t.delete_tree({Messier: {M31: {}}})})) {
+        t = makeTree();
+        let fired = [];
+        t.make_callback = name => fired.push(name);
+        t.select_path(['Messier', 'M31']);
+        change(t);
+        eq(`${what} deselects a deleted item`, sel(t), []);
+        check(`${what} doesn't fire 'selected'`, !fired.includes('selected'),
+              `got ${fired}`);
+    }
+
     // --- what the selection accessors then report ------------------------
     t = makeTree();
     t.select_path(['Messier', 'M31']);

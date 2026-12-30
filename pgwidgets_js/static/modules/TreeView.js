@@ -919,8 +919,8 @@ class TreeView extends Widget {
      *
      * Nodes that disappear are dropped from the selection (and their
      * cell/row colour overrides are discarded, so they don't linger for
-     * paths that no longer exist).  As before, the 'selected' callback
-     * fires only if the selection actually changed.
+     * paths that no longer exist).  This doesn't fire 'selected', which
+     * is only for the user's changes.
      *
      * @param {Object} tree
      */
@@ -929,14 +929,10 @@ class TreeView extends Widget {
             this.set_tree(tree);        // nothing to diff against
             return;
         }
-        let selBefore = this._selection.length;
         let changed = this._diffApply(this._root, tree || {}, []);
         if (changed > 0) {
             this._applySort();
             this._renderAll();
-        }
-        if (this._selection.length !== selBefore) {
-            this.make_callback('selected', this.get_selected());
         }
     }
 
@@ -958,14 +954,10 @@ class TreeView extends Widget {
         for (let i = 0; i < data.length; i++) {
             spec['row' + i] = this._rowValues(data[i]);
         }
-        let selBefore = this._selection.length;
         let changed = this._diffApply(this._root, spec, []);
         if (changed > 0) {
             this._applySort();
             this._renderAll();
-        }
-        if (this._selection.length !== selBefore) {
-            this.make_callback('selected', this.get_selected());
         }
     }
 
@@ -1084,8 +1076,7 @@ class TreeView extends Widget {
 
     /**
      * Re-resolve each path against the current tree and rebuild
-     * this._selection from the survivors.  If any selections were
-     * dropped, fire a 'selected' callback so user code can react.
+     * this._selection from the survivors.
      * @private
      */
     _restoreSelectionByPaths(paths) {
@@ -1095,12 +1086,8 @@ class TreeView extends Widget {
             let n = this._nodeAtPath(p);
             if (n) restored.push(n);
         }
-        let dropped = restored.length !== paths.length;
         this._selection = restored;
         this._updateSelectionDisplay();
-        if (dropped) {
-            this.make_callback('selected', this.get_selected());
-        }
     }
 
     /**
@@ -1207,20 +1194,15 @@ class TreeView extends Widget {
      * the tree are ignored.  With `prune_empty` (default true) a branch
      * left childless by the deletion is removed as well, cascading upward.
      *
-     * Selection on surviving nodes is preserved.  If a selected node was
-     * removed the 'selected' callback fires; if anything was removed the
-     * 'changed' callback fires.
+     * Selection on surviving nodes is preserved.  If anything was removed
+     * the 'changed' callback fires.
      * @param {Object} spec
      * @param {boolean} [prune_empty=true]
      */
     delete_tree(spec, prune_empty = true) {
-        let selBefore = this._selection.length;
         let removed = this._deleteSpec(this._root, spec || {}, prune_empty);
         if (removed > 0) {
             this._renderAll();
-            if (this._selection.length !== selBefore) {
-                this.make_callback('selected', this.get_selected());
-            }
             this.make_callback('changed');
         }
     }
@@ -2396,6 +2378,7 @@ class TreeView extends Widget {
                 let colDef = this._columns[colIdx];
                 if (!colDef || !colDef.editable) continue;
                 let oldValue = cell.value;
+                if (oldValue === '') continue;
                 this.set_cell(cell.path, cell.col_key, '');
                 this.make_callback('cell_edited', cell.path,
                                    cell.col_key, oldValue, '');
@@ -2411,6 +2394,7 @@ class TreeView extends Widget {
                     let colKey = colDef.key;
                     let oldValue = (n.values && colKey in n.values)
                         ? n.values[colKey] : '';
+                    if (oldValue === '') continue;
                     this.set_cell(path, colKey, '');
                     this.make_callback('cell_edited', path, colKey,
                                        oldValue, '');
@@ -2461,6 +2445,7 @@ class TreeView extends Widget {
                                 && colKey in node.values)
                     ? node.values[colKey] : '';
                 let newValue = cells[j];
+                if (newValue === oldValue) continue;
                 this.set_cell(path, colKey, newValue);
                 this.make_callback('cell_edited', path, colKey,
                                    oldValue, newValue);
