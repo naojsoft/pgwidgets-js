@@ -43,7 +43,7 @@
     pickerContent.set_spacing(6);
     pickerContent.set_padding(8);
 
-    let pickerLabel = new Widgets.TextEntry({text: "Pick a widget:", editable: false});
+    let pickerLabel = new Widgets.TextEntry("Pick a widget:", {editable: false});
     pickerContent.add_widget(pickerLabel, 0);
 
     let widgetNames = [
@@ -668,11 +668,11 @@
             content.set_spacing(6);
             content.set_padding(8);
             let lbl = new Widgets.Label("Press Enter to activate.");
-            let entry = new Widgets.TextEntry({text: "Type here", linehistory: 10});
+            let entry = new Widgets.TextEntry("Type here", {linehistory: 10});
             entry.add_callback('activated', (w, text) => lbl.set_text("Entered: " + text));
             content.add_widget(entry, 0);
             content.add_widget(new Widgets.Label("Password:"), 0);
-            let pwEntry = new Widgets.TextEntry({password: true});
+            let pwEntry = new Widgets.TextEntry("", {password: true});
             pwEntry.add_callback('activated', (w, text) => lbl.set_text("Password: " + text));
             content.add_widget(pwEntry, 0);
             content.add_widget(lbl, 1);
@@ -685,7 +685,7 @@
             content.set_spacing(6);
             content.set_padding(8);
             let lbl = new Widgets.Label("Press Enter or click Set.");
-            let tes = new Widgets.TextEntrySet({text: "Set", value: "Hello", linehistory: 5});
+            let tes = new Widgets.TextEntrySet("Hello", {label: "Set", linehistory: 5});
             tes.add_callback('activated', (w, text) => lbl.set_text("Value: " + text));
             content.add_widget(tes, 0);
             content.add_widget(lbl, 1);

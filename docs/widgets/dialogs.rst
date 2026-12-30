@@ -32,10 +32,15 @@ Modal or non-modal dialog with configurable buttons.
      - Description
    * - ``get_content_area()``
      - Return the content container to add widgets into.
+   * - ``raise_()`` / ``lower()``
+     - Bring to the front / send to the back (z-order).
+   * - ``set_window_state(state)`` / ``get_window_state()``
+     - Set / return the state, as for a :ref:`TopLevel <widget-toplevel>`.
 
 **Callbacks:**
 
 - ``activated`` -- fired with the button label when a button is pressed.
+- ``window-state`` -- fired with the new state when it changes.
 
 .. code-block:: javascript
 

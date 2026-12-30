@@ -239,12 +239,14 @@ GridBox
 
 Grid layout with row/column placement.
 
-**Constructor:** ``new Widgets.GridBox({rows, columns})``
+**Constructor:** ``new Widgets.GridBox({rows, columns, row_stretch, column_stretch})``
 
 **Options:**
 
 - ``rows`` -- number of rows
 - ``columns`` -- number of columns
+- ``row_stretch``, ``column_stretch`` -- arrays with the stretch of each row or
+  column (see ``set_row_stretch()``)
 
 **Methods:**
 
@@ -262,6 +264,12 @@ Grid layout with row/column placement.
      - Set horizontal spacing between columns.
    * - ``set_spacing(px)``
      - Set both row and column spacing.
+   * - ``set_row_stretch(row, stretch)``
+     - Set the share of the extra height that a row gets, relative to that of
+       the other rows (0 for none).  If it is set for some rows, the others
+       only get the height that they need.
+   * - ``set_column_stretch(col, stretch)``
+     - The same for the width of a column.
    * - ``get_row_column_count()``
      - Return ``[rows, columns]``.
    * - ``get_widget_at_cell(row, col)``
@@ -287,6 +295,8 @@ Grid layout with row/column placement.
    grid.set_spacing(4);
    grid.add_widget(label, 0, 0);
    grid.add_widget(entry, 0, 1);
+   // the column of the entry gets the extra width
+   grid.set_column_stretch(1, 1);
 
 .. _widget-fixedlayout:
 
@@ -578,11 +588,13 @@ Frame
 Titled border container for grouping widgets.  A single-child container:
 ``get_children()`` returns its 0- or 1-element child list.
 
-**Constructor:** ``new Widgets.Frame({title})``
+**Constructor:** ``new Widgets.Frame({title, title_pos})``
 
 **Options:**
 
-- ``title`` -- frame title text
+- ``title`` -- frame title text; without one, the border is an unbroken line
+- ``title_pos`` -- where the title is in the top line, from 0 (at the left) to
+  1 (at the right); the default is 0.1
 
 **Methods:**
 
@@ -595,7 +607,11 @@ Titled border container for grouping widgets.  A single-child container:
    * - ``set_widget(child)``
      - Set the content widget.
    * - ``set_title(text)``
-     - Change the frame title.
+     - Change the frame title; ``null`` or an empty string removes it.
+   * - ``set_title_pos(pos)``
+     - Set where the title is, as for ``title_pos``.
+   * - ``set_font(font, size, weight, style)``
+     - Set the font of the title (not of the contents).
 
 **Callbacks:** None.
 
@@ -659,8 +675,9 @@ Multiple Document Interface workspace with draggable, resizable sub-windows.
      - Description
    * - ``add_widget(child, options)``
      - Add a sub-window.  *options*:
-       ``{title, width, height, icon_url, x, y, shadeable}``.
-       ``shadeable`` defaults to ``true``.
+       ``{title, width, height, icon_url, x, y, shadeable, state}``.
+       ``shadeable`` defaults to ``true``, and ``state`` (see
+       ``set_child_state()``) to ``"normal"``.
    * - ``cascade_windows()``
      - Arrange sub-windows in a cascade.
    * - ``tile_windows()``
@@ -688,6 +705,13 @@ Multiple Document Interface workspace with draggable, resizable sub-windows.
      - Return ``[width, height]`` of a child's sub-window.
    * - ``get_child_position(child)``
      - Return ``[x, y]`` of a child's sub-window.
+   * - ``set_child_state(child, state)``
+     - Minimize, maximize or restore a child's sub-window: *state* is
+       ``"minimized"``, ``"maximized"`` or ``"normal"``.
+   * - ``get_child_state(child)``
+     - Return the state of a child's sub-window.
+   * - ``lower_child(child)``
+     - Send a child's sub-window to the back.
    * - ``index_of(child)``
      - Return the index of a child.
    * - ``index_to_widget(index)``
@@ -742,6 +766,8 @@ the menubar.
   The sub-window is not closed: the application closes it, with
   ``close_child(child)`` or ``remove(child)``, if it wants to (e.g.
   after asking the user), as with the ``page-close`` of a TabWidget.
+- ``window-state`` -- fired when the user minimizes, maximizes or restores a
+  sub-window, with the child widget and the new state.
 - ``scrolled`` -- fired when the workspace is scrolled.
 
 .. code-block:: javascript

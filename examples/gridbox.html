@@ -26,9 +26,9 @@
     grid1.set_spacing(6);
 
     grid1.add_widget(new Widgets.Label("Name:"), 0, 0);
-    grid1.add_widget(new Widgets.TextEntry({text: ""}), 0, 1);
+    grid1.add_widget(new Widgets.TextEntry(""), 0, 1);
     grid1.add_widget(new Widgets.Label("Email:"), 1, 0);
-    grid1.add_widget(new Widgets.TextEntry({text: ""}), 1, 1);
+    grid1.add_widget(new Widgets.TextEntry(""), 1, 1);
     grid1.add_widget(new Widgets.Label("Age:"), 2, 0);
     grid1.add_widget(new Widgets.SpinBox({dtype: 'int', min: 0, max: 120, value: 25}), 2, 1);
 

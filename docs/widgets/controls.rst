@@ -285,9 +285,11 @@ Numeric input with increment/decrement buttons.
 Dial
 ----
 
-Rotary knob control.
+Rotary knob control.  It can be turned by dragging it, with the mouse wheel
+or, when it has the focus, with the arrow, page up, page down, home and end
+keys.  The dial and its text get larger with the space that it is given.
 
-**Constructor:** ``new Widgets.Dial({track, dtype, min, max, step, value})``
+**Constructor:** ``new Widgets.Dial({track, dtype, min, max, step, value, show_value, show_value_position, decimals, wrap, marks, marks_only})``
 
 **Options:**
 
@@ -295,6 +297,16 @@ Rotary knob control.
 - ``dtype`` -- ``"int"`` or ``"float"``
 - ``min``, ``max``, ``step`` -- range limits and step size
 - ``value`` -- initial value
+- ``show_value`` -- display the current value
+- ``show_value_position`` -- where to display it: ``"b"`` (below the knob, the
+  default), ``"t"`` (above the dial), ``"k"`` (on the knob), or in a corner:
+  ``"ul"``, ``"ur"``, ``"ll"`` or ``"lr"``
+- ``decimals`` -- decimal places to display
+- ``wrap`` -- a further step from one limit goes to the other one, and the dial
+  goes all the way around
+- ``marks`` -- values to mark around the dial (see ``set_marks()``)
+- ``marks_only`` -- the dial only goes to the values in ``marks``, and shows
+  their labels
 
 **Methods:**
 
@@ -312,6 +324,18 @@ Rotary knob control.
      - Set range and step.
    * - ``set_tracking(track)``
      - Enable/disable continuous tracking.
+   * - ``set_wrap(tf)``
+     - Set whether the dial goes from one limit to the other.
+   * - ``set_marks(marks)``
+     - Mark values around the dial, instead of the plain ticks.  *marks* is an
+       array of values or ``[value, label]`` pairs, or ``null`` for ticks.
+   * - ``set_value_position(pos)``
+     - Set where the value is displayed, as for ``show_value_position``;
+       ``"none"`` to not display it.
+   * - ``set_decimals(num)``
+     - Set decimal places; ``null`` for those of the step.
+   * - ``set_font(font, size, weight, style)``
+     - Set the font of the value and the labels.
    * - ``set_knob_diameter(len_px)``
      - Set knob diameter in pixels.
    * - ``set_icon(url, size)``
@@ -319,7 +343,15 @@ Rotary knob control.
 
 **Callbacks:**
 
-- ``activated`` -- fired when value changes.
+- ``activated`` -- fired when the user changes the value.
+
+.. code-block:: javascript
+
+   let dial = new Widgets.Dial({
+       min: 0, max: 360, value: 90, wrap: true, show_value: true,
+       show_value_position: "k",
+       marks: [[0, "N"], [90, "E"], [180, "S"], [270, "W"]]
+   });
 
 .. _widget-scrollbar:
 

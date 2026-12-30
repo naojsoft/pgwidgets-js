@@ -51,13 +51,14 @@ TextEntry
 
 Single-line text input with optional line history.
 
-**Constructor:** ``new Widgets.TextEntry({text, editable, linehistory, password})``
+**Constructor:** ``new Widgets.TextEntry(text, {editable, linehistory, password})``
+
+**Arguments:** ``text`` -- initial text.
 
 **Options:**
 
-- ``text`` -- initial text
 - ``editable`` -- whether text is editable
-- ``linehistory`` -- enable up/down arrow line history
+- ``linehistory`` -- number of lines to recall with the up/down arrows
 - ``password`` -- mask input as password
 
 **Methods:**
@@ -85,7 +86,7 @@ Single-line text input with optional line history.
 
 .. code-block:: javascript
 
-   let entry = new Widgets.TextEntry({linehistory: true});
+   let entry = new Widgets.TextEntry("", {linehistory: 10});
    entry.add_callback('activated', (w) => {
        console.log("Entered:", w.get_text());
        w.clear();
@@ -98,14 +99,15 @@ TextEntrySet
 
 Text entry with a submit button.
 
-**Constructor:** ``new Widgets.TextEntrySet({text, value, editable, linehistory})``
+**Constructor:** ``new Widgets.TextEntrySet(text, {label, editable, linehistory})``
+
+**Arguments:** ``text`` -- initial entry text.
 
 **Options:**
 
-- ``text`` -- button label text
-- ``value`` -- initial entry text
+- ``label`` -- button label text (default ``"Set"``)
 - ``editable`` -- whether text is editable
-- ``linehistory`` -- enable line history
+- ``linehistory`` -- number of lines to recall
 
 **Methods:**
 

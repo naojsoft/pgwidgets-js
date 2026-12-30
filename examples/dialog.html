@@ -79,7 +79,7 @@
         area.set_padding(10);
         area.set_spacing(6);
         area.add_widget(new Widgets.Label("Please enter your name:"), 0);
-        let entry = new Widgets.TextEntry({text: ""});
+        let entry = new Widgets.TextEntry("");
         area.add_widget(entry, 0);
 
         dlg.add_callback('activated', (w, val) => {

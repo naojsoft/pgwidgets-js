@@ -21,9 +21,8 @@
     let vbox = new Widgets.VBox({spacing: 6, padding: 8});
 
     // URL entry
-    let entry = new Widgets.TextEntrySet({
-        text: "Load",
-        value: "https://www.w3schools.com/html/mov_bbb.mp4",
+    let entry = new Widgets.TextEntrySet("https://www.w3schools.com/html/mov_bbb.mp4", {
+        label: "Load",
         linehistory: 5
     });
 
