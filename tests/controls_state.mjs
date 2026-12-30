@@ -36,6 +36,14 @@ class FakeElement {
     addEventListener(type, fn) { (this.listeners[type] ??= []).push(fn); }
     removeEventListener() {}
     querySelectorAll() { return []; }
+    querySelector(sel) {
+        for (const c of this.childNodes) {
+            if (c.className === sel.slice(1)) return c;
+            const found = c.querySelector(sel);
+            if (found) return found;
+        }
+        return null;
+    }
     fire(type, props = {}) {
         const e = { type, target: this, preventDefault() {},
                     stopPropagation() {}, ...props };
@@ -63,6 +71,7 @@ globalThis.requestAnimationFrame = () => 0;
 const assert = (await import('node:assert')).default;
 const load = async (name) => (
     await import(`../pgwidgets_js/static/modules/${name}.js`))[name];
+const { Expander } = await import('../pgwidgets_js/static/modules/Expander.js');
 const { TopLevel } = await import(
     '../pgwidgets_js/static/modules/TopLevel.js');
 const [RadioButton, SpinBox, Dial, ComboBox, TextEntrySet, HBox, GridBox,
@@ -196,6 +205,23 @@ const [RadioButton, SpinBox, Dial, ComboBox, TextEntrySet, HBox, GridBox,
     grid.delete_row(0);
     assert.deepEqual(grid.children, [b]);
     assert.equal(grid.get_widget_at_cell(0, 1), b);
+}
+
+// --- an expander reports its state, also if the user can't toggle it
+for (const collapsible of [true, false]) {
+    const w = new Expander({ title: 'test', collapsible });
+    const log = [];
+    w.add_callback('toggled', (_, collapsed) => log.push(collapsed));
+    const shown = () => w.contentContainer.style.display === 'block';
+    w.set_collapsed(true);
+    assert.ok(!shown());
+    log.length = 0;
+    w.set_collapsed(false);
+    assert.ok(shown());
+    w.set_collapsed(false);
+    w.set_collapsed(true);
+    assert.ok(!shown());
+    assert.deepEqual(log, [false, true]);
 }
 
 // --- fullscreen keeps the geometry of the window

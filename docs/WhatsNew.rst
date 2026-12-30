@@ -43,6 +43,9 @@ Recent changes — since ``v0.5.3``
 * MDIWidget: the background is a darker gray, so the sub-windows stand out.
 * Dial: gets smaller in a box without enough space, instead of being cut
   off.
+* Expander: ``set_collapsed()`` works if ``collapsible`` is ``false`` (it
+  raised an error), and ``toggled`` is also available without a remote
+  interface.
 
 Recent changes — since ``v0.5.0``
 ---------------------------------

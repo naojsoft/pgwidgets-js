@@ -5,6 +5,10 @@ import {ContainerWidget} from "./Widget.js";
 /**
  * A collapsible/expandable container widget with an optional title and shadow.
  * When collapsible, clicking the title bar toggles content visibility.
+ *
+ * Callbacks:
+ * - 'toggled': fired when the content is shown or hidden, with
+ *   (widget, collapsed).
  * @extends ContainerWidget
  */
 class Expander extends ContainerWidget {
@@ -67,6 +71,7 @@ class Expander extends ContainerWidget {
             this.contentContainer.style.display = 'block'; // Show content by default
         }
         this.applyStyles();
+        this.enable_callback('toggled');
     }
 
     applyStyles() {
@@ -95,14 +100,14 @@ class Expander extends ContainerWidget {
     /** Toggles the content container between visible and hidden states. */
     toggleContent() {
         const toggleButton = this.element.querySelector('.expander-toggle');
-        if (this.collapsed) {
-            this.contentContainer.style.display = 'block';
-            toggleButton.innerHTML = '&#9660;'; // Down-facing triangle
-        } else {
-            this.contentContainer.style.display = 'none';
-            toggleButton.innerHTML = '&#9654;'; // Right-facing triangle
-        }
         this.collapsed = !this.collapsed;
+        this.contentContainer.style.display = this.collapsed ? 'none' : 'block';
+        if (toggleButton !== null) {
+            // (there is none if the user can't toggle it)
+            // right- or down-facing triangle
+            toggleButton.innerHTML = this.collapsed ? '&#9654;' : '&#9660;';
+        }
+        this.make_callback('toggled', this.collapsed);
     }
 
     /**

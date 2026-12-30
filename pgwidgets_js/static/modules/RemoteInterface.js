@@ -883,12 +883,6 @@ class RemoteInterface {
             this._attachModifiedListener(widget);
         }
 
-        // For "toggled" on Expander, wrap toggleContent to fire the
-        // callback with the new collapsed state.
-        if (msg.action === "toggled" && typeof widget.toggleContent === "function") {
-            this._wrapToggleContent(widget);
-        }
-
         return {type: "result", id: msg.id};
     }
 
@@ -912,21 +906,6 @@ class RemoteInterface {
         // Store so we can clean up on destroy/reconstruction
         widget._modifiedListener = listener;
         widget._modifiedElement = el;
-    }
-
-    /**
-     * Wrap an Expander's toggleContent so it fires a "toggled"
-     * callback with the new collapsed state after each toggle.
-     * @private
-     */
-    _wrapToggleContent(widget) {
-        if (widget._toggleWrapped) return;
-        let orig = widget.toggleContent.bind(widget);
-        widget.toggleContent = function() {
-            orig();
-            widget.make_callback("toggled", widget.collapsed);
-        };
-        widget._toggleWrapped = true;
     }
 
     /** @private */
