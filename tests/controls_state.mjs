@@ -357,6 +357,31 @@ const [RadioButton, SpinBox, Dial, ComboBox, TextEntrySet, HBox, GridBox,
     assert.equal(grid.get_widget_at_cell(0, 1), b);
 }
 
+// --- the stretch of rows and columns of a grid
+{
+    const grid = new GridBox({ rows: 2, columns: 2, column_stretch: [0, 3] });
+    const style = grid.element.style;
+    const fr = (n) => `minmax(min-content, ${n}fr)`;
+    assert.equal(style.gridTemplateRows, 'auto auto');
+    assert.equal(style.gridTemplateColumns, `auto ${fr(3)}`);
+    grid.set_row_stretch(1, 1);
+    // a row that doesn't exist yet
+    grid.set_row_stretch(2, 2);
+    assert.equal(style.gridTemplateRows, `auto ${fr(1)}`);
+    grid.append_row([new Label('a')]);
+    assert.equal(style.gridTemplateRows, `auto ${fr(1)} ${fr(2)}`);
+    // it moves with the row
+    grid.insert_row(1);
+    assert.equal(style.gridTemplateRows, `auto auto ${fr(1)} ${fr(2)}`);
+    grid.delete_row(2);
+    assert.equal(style.gridTemplateRows, `auto auto ${fr(2)}`);
+    grid.insert_column(0);
+    grid.set_column_stretch(2, 0);
+    assert.equal(style.gridTemplateColumns, 'auto auto auto');
+    assert.throws(() => grid.set_row_stretch(0, -1), RangeError);
+    assert.throws(() => grid.set_column_stretch(-1, 1), RangeError);
+}
+
 // --- an expander reports its state, also if the user can't toggle it
 for (const collapsible of [true, false]) {
     const w = new Expander({ title: 'test', collapsible });

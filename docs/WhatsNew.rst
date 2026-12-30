@@ -38,6 +38,9 @@ Recent changes — since ``v0.5.3``
 * GridBox: a widget added to a cell takes the place of the one that is
   there, instead of covering it.  Deleting a row or column that doesn't
   exist raises a ``RangeError``, instead of making the grid smaller.
+* GridBox: ``set_row_stretch()`` and ``set_column_stretch()`` (or the options
+  ``row_stretch`` and ``column_stretch``, with a list) say how the rows and
+  columns share the extra space.
 * Box: ``insert_widget()`` with the index -1 appends, as in a TabWidget.
 * TextEntrySet, ComboBox and SpinBox: ``set_font()`` now changes the font
   of the entry; TextArea: it also changes the size, and not just the family.

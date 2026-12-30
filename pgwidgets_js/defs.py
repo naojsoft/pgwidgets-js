@@ -132,12 +132,14 @@ WIDGETS = {
     "GridBox": {
         "base": "container",
         "args": [],
-        "options": ["rows", "columns"],
+        "options": ["rows", "columns", "row_stretch", "column_stretch"],
         "methods": {
             "add_widget": ["child", "row", "col"],
             "set_row_spacing": ["px"],
             "set_column_spacing": ["px"],
             "set_spacing": ["px"],
+            "set_row_stretch": ["row", "stretch"],
+            "set_column_stretch": ["col", "stretch"],
             "get_row_column_count": [],
             "get_widget_at_cell": ["row", "col"],
             "insert_row": ["index", "widgets"],

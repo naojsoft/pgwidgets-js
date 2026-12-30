@@ -16,6 +16,8 @@ class GridBox extends ContainerWidget {
      * @param {Object} [options] - Configuration options.
      * @param {number} [options.rows=1] - Initial number of rows.
      * @param {number} [options.columns=1] - Initial number of columns.
+     * @param {number[]} [options.row_stretch=[]] - The stretch of each row (see set_row_stretch()).
+     * @param {number[]} [options.column_stretch=[]] - The stretch of each column.
      * @param {HTMLElement} [options.element=null] - Optional pre-existing DOM element to use.
      */
     constructor(options={}) {
@@ -30,8 +32,10 @@ class GridBox extends ContainerWidget {
         this.columns = this.get_option(options, 'columns', 1);
 
         this.element.style.display = 'grid';
-        this.element.style.gridTemplateRows = 'auto '.repeat(this.rows).trim();
-        this.element.style.gridTemplateColumns = 'auto '.repeat(this.columns).trim();
+        this._rowStretch = [...this.get_option(options, 'row_stretch', [])];
+        this._columnStretch = [
+            ...this.get_option(options, 'column_stretch', [])];
+        this._update_grid();
         this.element.style.gap = '2px';
 
         // map from child -> {row, col} for removal
@@ -40,8 +44,47 @@ class GridBox extends ContainerWidget {
     }
 
     _update_grid() {
-        this.element.style.gridTemplateRows = 'auto '.repeat(this.rows).trim();
-        this.element.style.gridTemplateColumns = 'auto '.repeat(this.columns).trim();
+        // NOTE: without any stretch, 'auto' tracks share the extra space
+        const tracks = (size, stretch) => Array.from(
+            { length: size },
+            (_, i) => (stretch[i] > 0 ?
+                       `minmax(min-content, ${stretch[i]}fr)` : 'auto')
+        ).join(' ');
+        this.element.style.gridTemplateRows =
+            tracks(this.rows, this._rowStretch);
+        this.element.style.gridTemplateColumns =
+            tracks(this.columns, this._columnStretch);
+    }
+
+    /** @private */
+    _setStretch(array, index, stretch) {
+        if (!(index >= 0 && stretch >= 0)) {
+            throw new RangeError(
+                `invalid index or stretch: ${index}, ${stretch}`);
+        }
+        while (array.length <= index) array.push(0);
+        array[index] = stretch;
+        this._update_grid();
+    }
+
+    /**
+     * Sets the share of the extra height that a row gets.  If this is set
+     * for some rows, the others only get the height that they need.
+     * @param {number} row - 0-based row index (may be a row that is added later).
+     * @param {number} stretch - The share, relative to that of the other rows; 0 for none.
+     */
+    set_row_stretch(row, stretch) {
+        this._setStretch(this._rowStretch, row, stretch);
+    }
+
+    /**
+     * Sets the share of the extra width that a column gets.  If this is set
+     * for some columns, the others only get the width that they need.
+     * @param {number} col - 0-based column index (may be a column that is added later).
+     * @param {number} stretch - The share, relative to that of the other columns; 0 for none.
+     */
+    set_column_stretch(col, stretch) {
+        this._setStretch(this._columnStretch, col, stretch);
     }
 
     /**
@@ -157,6 +200,9 @@ class GridBox extends ContainerWidget {
                 child.get_element().style.gridRow = (pos.row + 1).toString();
             }
         }
+        if (index < Math.min(this.rows, this._rowStretch.length)) {
+            this._rowStretch.splice(index, 0, 0);
+        }
         this.rows += 1;
 
         // add widgets to the new row if provided
@@ -207,6 +253,7 @@ class GridBox extends ContainerWidget {
                 child.get_element().style.gridRow = (pos.row + 1).toString();
             }
         }
+        this._rowStretch.splice(index, 1);
         this.rows = Math.max(1, this.rows - 1);
         this._update_grid();
     }
@@ -222,6 +269,9 @@ class GridBox extends ContainerWidget {
                 pos.col += 1;
                 child.get_element().style.gridColumn = (pos.col + 1).toString();
             }
+        }
+        if (index < Math.min(this.columns, this._columnStretch.length)) {
+            this._columnStretch.splice(index, 0, 0);
         }
         this.columns += 1;
 
@@ -274,6 +324,7 @@ class GridBox extends ContainerWidget {
                 child.get_element().style.gridColumn = (pos.col + 1).toString();
             }
         }
+        this._columnStretch.splice(index, 1);
         this.columns = Math.max(1, this.columns - 1);
         this._update_grid();
     }
