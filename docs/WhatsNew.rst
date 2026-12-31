@@ -1,6 +1,12 @@
 What's New
 ==========
 
+Recent changes — since ``v0.6.0``
+---------------------------------
+
+* TreeView and TableView: new callback ``column_resized``, made when the user
+  has dragged the edge of a column.
+
 Recent changes — since ``v0.5.3``
 ---------------------------------
 

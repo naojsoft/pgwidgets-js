@@ -491,6 +491,9 @@ across the row.
 - ``copy`` / ``cut`` / ``paste`` -- ``(widget, tsv)``; fire from
   Ctrl/Cmd+C/X/V and from the programmatic helpers.
 - ``sorted`` -- ``(widget, col_key, ascending)``.
+- ``column_resized`` -- ``(widget, widths)``.  The user dragged the edge
+  of a column; called when the button is released.  ``widths`` has the
+  width in pixels of every column, by key.
 - ``scrolled`` -- ``(widget, h_pct, v_pct)``.
 
 **Widget cells.** A column with ``widget`` set hosts a real

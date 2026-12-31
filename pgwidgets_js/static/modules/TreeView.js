@@ -98,7 +98,7 @@ class TreeView extends Widget {
         for (let name of ['activated', 'selected', 'expanded', 'collapsed',
                           'sorted', 'cell_edited', 'scrolled',
                           'cell_selected', 'cell_action', 'changed',
-                          'copy', 'cut', 'paste']) {
+                          'copy', 'cut', 'paste', 'column_resized']) {
             this.enable_callback(name);
         }
 
@@ -749,13 +749,17 @@ class TreeView extends Widget {
      * Interactive mode, and what makes a too-narrow column widenable
      * without robbing its neighbour.
      *
+     * When the button is released, 'column_resized' is called with the
+     * widths of all the columns, since the drag fixes all of them.
+     *
      * (It used to behave like a splitter -- every pixel the dragged
      * column gained came out of the next one, so widening a column ate
      * the one beside it down to the 5 px floor before anything moved.)
      */
     _setupColumnResize(handle, colIndex) {
-        let startX, startWidth;
+        let startX, startWidth, resized;
         const onMouseMove = (e) => {
+            resized = true;
             let dx = e.clientX - startX;
             // 5 px floor matches the width of ``.treeview-resize-handle``
             // -- enough to keep the handle grabable on the narrower
@@ -774,10 +778,18 @@ class TreeView extends Widget {
         const onMouseUp = () => {
             document.removeEventListener('mousemove', onMouseMove);
             document.removeEventListener('mouseup', onMouseUp);
+            if (resized) {
+                let widths = {};
+                this._columns.forEach((col, i) => {
+                    widths[col.key] = parseFloat(this._colWidths[i]);
+                });
+                this.make_callback('column_resized', widths);
+            }
         };
         handle.addEventListener('mousedown', (e) => {
             e.preventDefault();
             e.stopPropagation();
+            resized = false;
             startX = e.clientX;
             let cells = this._header.querySelectorAll('.treeview-header-cell');
             // Pin every column to the width it is rendering at before

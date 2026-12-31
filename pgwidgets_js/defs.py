@@ -864,7 +864,7 @@ WIDGETS = {
         "callbacks": ["activated", "selected", "expanded", "collapsed",
                       "sorted", "cell_edited", "scrolled",
                       "cell_selected", "cell_action", "changed",
-                      "copy", "cut", "paste"],
+                      "copy", "cut", "paste", "column_resized"],
     },
 
     "TableView": {
@@ -931,7 +931,7 @@ WIDGETS = {
         "callbacks": ["activated", "selected", "sorted", "cell_edited",
                       "scrolled",
                       "cell_selected", "cell_action",
-                      "copy", "cut", "paste"],
+                      "copy", "cut", "paste", "column_resized"],
     },
 
     "Timer": {

@@ -70,6 +70,9 @@ function makeTree(declared, rendered) {
     t._columns = declared.map((w, i) => ({label: 'c' + i, key: 'c' + i,
                                           type: 'string'}));
     t._colWidths = declared.slice();
+    t.make_callback = (name, ...args) => {
+        (t.__calls ||= []).push([name, ...args]);
+    };
     t._applyGridTemplate = () => {};
     t._syncScrollbars = () => { t.__synced = (t.__synced || 0) + 1; };
     t._header = {
@@ -139,6 +142,19 @@ function total(t) {
           t._colWidths[1] === '80px');
     fire('mouseup', {});
 
+    // --- the widths are reported once, on release ------------------------
+    t = makeTree(['1fr', '80px'], [90, 80]);
+    grab(t, 0, 0);
+    fire('mousemove', {clientX: 10});
+    fire('mousemove', {clientX: 20});
+    check('nothing is reported during the drag', t.__calls === undefined);
+    fire('mouseup', {});
+    eq('the widths of all columns are reported on release',
+       t.__calls, [['column_resized', {c0: 110, c1: 80}]]);
+    grab(t, 0, 0);
+    fire('mouseup', {});
+    check('a press without a drag reports nothing', t.__calls.length === 1);
+
     // --- listeners are released on mouseup -------------------------------
     t = makeTree(['100px', '80px'], [100, 80]);
     const moveBefore = listenerCount('mousemove');
@@ -165,6 +181,7 @@ function total(t) {
     t._applyHeaderFont = () => {};
     t._applyGridTemplate = () => {};
     t._syncScrollbars = () => {};
+    t.make_callback = () => {};
     t._buildHeader();
 
     const cells = findByClass(t._header, 'treeview-header-cell');
